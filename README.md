@@ -1,0 +1,25 @@
+# KilnParty
+
+KilnParty is an MMO-style party HUD and management window for Enshrouded. The dedicated server owns membership and sends party updates to its members. The client draws the HUD and stores its own HUD position.
+
+## Install and open
+
+1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.2 targets Kiln 0.2.0-dev.32.18 and mod API 0.2.46. Replace the old party mod on both sides before joining.
+2. Press **F9** in game, or enter **/partydev gui** in Enshrouded text chat. F9 can be rebound in Kiln's Keys menu and works with server text chat disabled.
+3. Create a party, find a player under **Available Players**, and send an invitation. The other player opens KilnParty and accepts under **Pending Invitations**.
+
+Every player can create, join, leave, invite, and configure their HUD. The leader can remove members, transfer leadership, or disband. Removing and disbanding through the GUI require confirmation. Invites expire in 60 seconds. The development shortcuts **/partydev add** and **/partydev remove** still require admin and party leadership. Leaving as leader through the legacy command disbands the party.
+
+## UI Placement
+
+The window starts closed. Open KilnParty and choose **UI Placement → Move Party HUD**. Drag the HUD, press **Shift+Enter** to save, or press **Escape** to cancel. **Reset to Default Position** clears the saved location. A preview roster appears while moving the HUD outside a party. Placement is stored per client profile in the mod's Kiln data directory.
+
+## Data and compatibility
+
+The HUD and management window use SteamID64 when Kiln supplies it. The pinned SDK describes Player.Name as a platform name, and a separate supported API for actual character names has not been verified. A silhouette or dot identifies each row. Kiln exposes local skill points, node investment, and broad alignments, but this version has no verified mapping from party members' investments to the named skill-tree branches.
+
+The roster retains offline members and the leader in memory. Restart persistence and Warden team linking were absent from 0.1.0 and remain unimplemented. KilnParty is independent of Warden and its PvP rules.
+
+## Development
+
+The local tools use .NET SDK 10.0.404 and the matching Kiln MDK. The installed dedicated server is Steam build 27094742. Client build 27093864 is the test target. Use the workspace-local tools in .kilnparty-tools and the commands in the [Kiln setup guide](https://frostdev.io/kiln/wiki/first-mod). See [TESTING.md](TESTING.md) for verification status.
