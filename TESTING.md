@@ -1,0 +1,27 @@
+# KilnParty testing
+
+## 0.2.2 display checks
+
+- [ ] Check that the HUD and management window show the same full SteamID64. Disconnect and verify the offline row retains the last known ID.
+- [ ] Enter placement mode and verify the scene and HUD remain visible. Drag, save, and cancel with each Kiln look setting.
+
+## 0.2.1 launch regression
+
+- [ ] Launch the client with KilnParty enabled. Verify the party window, placement preview, and input capture are absent.
+- [ ] Press F9. Verify the party window opens and placement begins only after clicking Move Party HUD.
+- [ ] Save or cancel placement, then verify gameplay input is restored.
+
+## 0.2.0 verification
+
+- [x] Built the permissions and HUD placement implementation against Kiln MDK 0.2.0-dev.32.18.
+- [x] Built and packaged the integrated 0.2.0 mod. Manifest lint reported zero errors and warnings, plus a notice that a license was unspecified. NuGet vulnerability metadata was unavailable.
+- [x] Ran four roster tests offline against the built assembly. They cover duplicate membership, authorization, leader departure and transfer, invitation consent and expiry, cancellation, and cross-party access.
+- [ ] Verify 0.2.0 loads on a dedicated server and both game clients.
+- [ ] With two standard players, open the GUI via F9 and /partydev gui. Create a party, invite, decline, invite again, accept, then verify the HUD and health updates.
+- [ ] Verify members cannot remove players or disband. Transfer leadership, then confirm remove and disband with the new leader.
+- [ ] Disconnect and reconnect a member and verify online status, cleared offline vitals, and a restored roster within the running server. Check that an unrelated player cannot see the roster.
+- [ ] Use Move Party HUD in and out of a party. Verify pointer capture, Shift+Enter, Escape, Reset, gameplay input restoration, restart persistence of HUD position, and viewport clamping at a smaller resolution.
+- [ ] Compare actual in-game names and specialization data to the API when supported. This build uses character labels and generic icons.
+- [ ] Verify Warden integration and durable party storage in a future implementation. Both are currently absent.
+
+The earlier 0.1.0 dedicated-server load and hot-reload results apply to that release. The local server stayed stopped during the 0.2.0 update.

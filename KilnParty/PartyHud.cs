@@ -1,0 +1,46 @@
+using Kiln;
+
+namespace KilnParty;
+
+internal static class PartyHud
+{
+    internal static void Draw(RenderFrameEvent frame, PartyUpdate view, UiRect bounds, float scale, bool preview)
+    {
+        var draw = preview ? frame.Draw : frame.PlayHud;
+        float x = bounds.X;
+        float y = bounds.Y;
+        float width = bounds.Width;
+        draw.Text(x, y, view.Name, size: 17 * scale);
+        y += 24 * scale;
+
+        foreach (var row in view.Rows)
+        {
+            if (y + 46 * scale > frame.Height)
+                break;
+            Color foreground = row.Online ? new(245, 235, 210) : new(170, 170, 170);
+            draw.FillRect(x, y, x + width, y + 44 * scale, new Color(22, 25, 29, 220), 4 * scale);
+            // Original silhouette placeholder, drawn with Kiln primitives.
+            draw.FillCircle(x + 16 * scale, y + 14 * scale, 4 * scale, foreground);
+            draw.FillRect(x + 10 * scale, y + 21 * scale, x + 22 * scale, y + 29 * scale, foreground, 3 * scale);
+
+            string label = row.Leader ? $"★ {row.Name}" : row.Name;
+            if (label.Length > 23)
+                label = label[..22] + "…";
+            draw.Text(x + 33 * scale, y + 4 * scale, label, foreground, 14 * scale);
+            string status = row.Online ? row.Level is int level ? $"Lv {level}" : "Online" : "Offline";
+            draw.Text(x + width - 8 * scale, y + 4 * scale, status, foreground, 12 * scale, TextAlign.Right);
+
+            if (row.Online && row.Health is int health && row.HealthMax is > 0 and int max)
+            {
+                float left = x + 33 * scale;
+                float right = x + width - 8 * scale;
+                float fraction = Math.Clamp((float)health / max, 0, 1);
+                draw.FillRect(left, y + 25 * scale, right, y + 40 * scale, new Color(62, 35, 35));
+                if (fraction > 0)
+                    draw.FillRect(left, y + 25 * scale, left + (right - left) * fraction, y + 40 * scale, new Color(158, 52, 47));
+                draw.Text((left + right) / 2, y + 25 * scale, $"{health} / {max}", size: 12 * scale, align: TextAlign.Center);
+            }
+            y += 48 * scale;
+        }
+    }
+}

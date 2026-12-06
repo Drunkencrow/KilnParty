@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.2.2
+
+- Show SteamID64 on the roster and the HUD when Kiln supplies it. Retain the last known ID for offline party members.
+- Use a transparent Kiln theme during HUD placement so the game remains visible.
+
+## 0.2.1
+
+- Start the party window closed. Create the placement screen and its shortcut listener only after the player selects Move Party HUD.
+
+## 0.2.0
+
+- Added player-level party management and invitations that require acceptance. Membership changes and leader controls are validated on the server.
+- Added the F9 party window and /partydev gui, with a roster, player picker, invitation actions, and leader controls.
+- Added drag placement, a preview, reset, and a saved client-side HUD position.
+- Replaced platform names in the HUD and management window with neutral labels while actual character names remain unverified. Kept generic icons.
+- Kept admin-only restrictions on the existing direct-add and remove test commands.
+
+## 0.1.0
+
+- Scaffolded the mod from the official Kiln code-mod template and set up a matching local toolchain and dedicated server.
+- Added an in-memory server roster, initial HUD, and temporary commands.
+- Verified dedicated-server loading, hot reload, and three server-side tests.
