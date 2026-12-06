@@ -1,5 +1,9 @@
 # KilnParty testing
 
+## 0.2.3 display names
+
+- [ ] Verify the HUD, party manager, and invitations show the platform display name. Verify an offline member keeps their last known name and the player picker filters by display name.
+
 ## 0.2.2 display checks
 
 - [ ] Check that the HUD and management window show the same full SteamID64. Disconnect and verify the offline row retains the last known ID.

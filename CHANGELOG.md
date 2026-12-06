@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- Show each player's platform display name in the HUD, party manager, and invitations. Keep the last known name for offline party members. Show “Name unavailable” when Kiln has no name.
+- The pinned Kiln API does not expose Enshrouded's “Use Character Name” setting or the chosen character name.
+
 ## 0.2.2
 
 - Show SteamID64 on the roster and the HUD when Kiln supplies it. Retain the last known ID for offline party members.

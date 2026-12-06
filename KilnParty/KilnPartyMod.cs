@@ -162,9 +162,9 @@ public sealed class KilnPartyMod : Mod
     }
 
     private string DisplayName(ulong id, Player? player) =>
-        player?.SteamId is > 0
-            ? player.SteamId.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            : _memberState.GetValueOrDefault(id)?.Name ?? "Steam ID unavailable";
+        string.IsNullOrWhiteSpace(player?.Name)
+            ? _memberState.GetValueOrDefault(id)?.Name ?? "Name unavailable"
+            : player.Name;
 
     private void ReceiveManagement(PartyManagement state, NetContext context)
     {
@@ -364,7 +364,7 @@ public sealed class KilnPartyMod : Mod
             return;
         }
 
-        ui.Text($"Your label: {state.YourLabel}");
+        ui.Text($"Your display name: {state.YourLabel}");
         ui.Separator("Party Controls");
         if (state.Name is null)
         {
@@ -402,7 +402,7 @@ public sealed class KilnPartyMod : Mod
         if (state.Name is null)
             ui.Text("Create or join a party to invite others.");
         else
-            ui.InputText("Search by Steam ID", ref _search);
+            ui.InputText("Search by display name", ref _search);
         foreach (var person in state.Available.Where(p => p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)))
         {
             ui.Text(PersonLabel(person));
