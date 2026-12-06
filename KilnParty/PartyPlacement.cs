@@ -7,20 +7,17 @@ namespace KilnParty;
 internal sealed class PartyPlacement : IDisposable
 {
     private sealed record Saved(float X, float Y);
-    private static readonly KeyChord SaveChord = KeyChord.Parse("Shift+Enter");
     private static readonly PartyUpdate Preview = new(Guid.Empty, "Party preview", true,
         [new PartyRow(0, "Party leader", 12, 212, 250, true, true),
          new PartyRow(1, "Party member", 10, 126, 200, false, true)]);
 
     private readonly string _path;
     private UiScreen? _screen;
-    private KeyListener? _keys;
     private Saved? _saved;
     private Saved? _draft;
     private UiRect _bounds;
     private Vector2? _offset;
     private bool _wasHeld;
-    private int _confirm;
     private string? _status;
 
     public PartyPlacement(string dataDirectory)
@@ -50,19 +47,15 @@ internal sealed class PartyPlacement : IDisposable
             _draft = _saved;
             _offset = null;
             _wasHeld = false;
-            Interlocked.Exchange(ref _confirm, 0);
             settings.Hide();
             Ui.MenuOpen = false;
             _screen ??= CreatePlacementScreen();
-            _keys ??= KeyInput.Listen(HandleKey, KeyListenFlags.Own);
             _screen.Open();
-            if (!_screen.IsOpen)
-                ReleaseKeys();
         }
         if (ui.Button("Reset to Default Position"))
         {
-            _saved = null;
-            Client.Post(() => Save(null));
+            _draft = null;
+            SavePosition();
         }
         if (_status is not null)
             ui.Text(_status);
@@ -89,7 +82,7 @@ internal sealed class PartyPlacement : IDisposable
                 Style = UiStyle.Kiln,
                 Theme = transparent
             });
-        screen.Closed += ReleaseKeys;
+        screen.Closed += SavePosition;
         return screen;
     }
 
@@ -120,24 +113,9 @@ internal sealed class PartyPlacement : IDisposable
         PartyHud.Draw(frame, view, _bounds, scale, editing);
         if (editing)
         {
-            frame.Draw.Text(frame.Width / 2, 28 * scale, "Click and drag to move  •  Shift + Enter to save  •  Escape to cancel",
+            frame.Draw.Text(frame.Width / 2, 28 * scale, "Click and drag to move. Press Esc to finish.",
                 size: 16 * scale, align: TextAlign.Center);
         }
-    }
-
-    private bool HandleKey(KeyPress key)
-    {
-        if (_screen?.IsOpen != true || key.Chord != SaveChord)
-            return false;
-        if (key.Down && !key.Repeat)
-            Interlocked.Exchange(ref _confirm, 1);
-        return true;
-    }
-
-    private void ReleaseKeys()
-    {
-        _keys?.Dispose();
-        _keys = null;
     }
 
     private void CapturePointer(UiDraw ui)
@@ -155,27 +133,26 @@ internal sealed class PartyPlacement : IDisposable
                     Math.Clamp((pointer.Y - offset.Y) / Math.Max(1, ui.Height - _bounds.Height), 0, 1));
             }
         }
-        if (!held)
-            _offset = null;
-        _wasHeld = held;
-
-        if (Interlocked.Exchange(ref _confirm, 0) != 0)
+        if (!held && _offset is not null)
         {
-            var saved = _draft;
-            _saved = saved;
-            _screen?.Close();
-            Client.Post(() => Save(saved));
+            SavePosition();
+            _offset = null;
         }
+        _wasHeld = held;
     }
 
-    private void Save(Saved? saved)
+    private void SavePosition()
     {
+        if (_saved == _draft && _status is null)
+            return;
+
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             string temporary = _path + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(saved));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(_draft));
             File.Move(temporary, _path, overwrite: true);
+            _saved = _draft;
             _status = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -186,7 +163,8 @@ internal sealed class PartyPlacement : IDisposable
 
     public void Dispose()
     {
-        ReleaseKeys();
+        if (_screen?.IsOpen == true)
+            _screen.Close();
         _screen?.Dispose();
     }
 }

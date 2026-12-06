@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4
+
+- Automatically save HUD placement when the player releases a drag or exits placement. Escape now finishes placement.
+- Load Enshrouded's native UI star for the party leader, with a text star fallback.
+- Keep the existing silhouette while Survivor portrait sources are investigated.
+
 ## 0.2.3
 
 - Show each player's platform display name in the HUD, party manager, and invitations. Keep the last known name for offline party members. Show “Name unavailable” when Kiln has no name.

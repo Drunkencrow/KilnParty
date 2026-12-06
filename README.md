@@ -4,7 +4,7 @@ KilnParty is an MMO-style party HUD and management window for Enshrouded. The de
 
 ## Install and open
 
-1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.3 targets Kiln 0.2.0-dev.32.18 and mod API 0.2.46. Replace the old party mod on both sides before joining.
+1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.4 targets Kiln 0.2.0-dev.32.18 and mod API 0.2.46. Replace the old party mod on both sides before joining.
 2. Press **F9** in game, or enter **/partydev gui** in Enshrouded text chat. F9 can be rebound in Kiln's Keys menu and works with server text chat disabled.
 3. Create a party, find a player under **Available Players**, and send an invitation. The other player opens KilnParty and accepts under **Pending Invitations**.
 
@@ -12,11 +12,13 @@ Every player can create, join, leave, invite, and configure their HUD. The leade
 
 ## UI Placement
 
-The window starts closed. Open KilnParty and choose **UI Placement → Move Party HUD**. Drag the HUD, press **Shift+Enter** to save, or press **Escape** to cancel. **Reset to Default Position** clears the saved location. A preview roster appears while moving the HUD outside a party. Placement is stored per client profile in the mod's Kiln data directory.
+The window starts closed. Open KilnParty and choose **UI Placement → Move Party HUD**. Drag the HUD and press **Esc** to finish. Releasing the mouse and exiting placement both save a changed position. **Reset to Default Position** clears the saved location. A preview roster appears while moving the HUD outside a party. Placement uses the existing client-profile preference file in the mod's Kiln data directory.
 
 ## Data and compatibility
 
 The HUD and management window show the platform display name supplied by Kiln. Offline party members keep their last known name. The pinned SDK does not expose Enshrouded's “Use Character Name” setting or the chosen character name. A silhouette or dot identifies each row. Kiln exposes local skill points, node investment, and broad alignments, but this version has no verified mapping from party members' investments to the named skill-tree branches.
+
+The HUD loads Enshrouded's leadership star from the local game through Kiln's UI asset reader at `icons.genericIcons.star5`. A text star covers missing or still-loading art. Survivor portraits and avatar selection are pending a verified native asset catalog or per-image redistribution permission. The [official wiki copyright policy](https://enshrouded.wiki.gg/wiki/Enshrouded_Wiki:Copyrights) directs readers to each graphical file's license.
 
 The roster retains offline members and the leader in memory. Restart persistence and Warden team linking were absent from 0.1.0 and remain unimplemented. KilnParty is independent of Warden and its PvP rules.
 

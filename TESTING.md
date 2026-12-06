@@ -1,5 +1,12 @@
 # KilnParty testing
 
+## 0.2.4 HUD
+
+- [ ] Drag the HUD, release the mouse, and verify the saved location after relaunch. Repeat with Esc, a disconnect, and a server or party change.
+- [ ] Reuse a 0.2.3 placement file, reset the position, and verify gameplay input returns after placement closes.
+- [ ] Check that the game star appears only on the leader and follows transfers. Confirm the offline leader retains the star.
+- [ ] Verify the text star fallback on a client where the game UI art is unavailable.
+
 ## 0.2.3 display names
 
 - [ ] Verify the HUD, party manager, and invitations show the platform display name. Verify an offline member keeps their last known name and the player picker filters by display name.
@@ -13,7 +20,7 @@
 
 - [ ] Launch the client with KilnParty enabled. Verify the party window, placement preview, and input capture are absent.
 - [ ] Press F9. Verify the party window opens and placement begins only after clicking Move Party HUD.
-- [ ] Save or cancel placement, then verify gameplay input is restored.
+- [ ] Exit placement, then verify gameplay input is restored.
 
 ## 0.2.0 verification
 
@@ -24,7 +31,7 @@
 - [ ] With two standard players, open the GUI via F9 and /partydev gui. Create a party, invite, decline, invite again, accept, then verify the HUD and health updates.
 - [ ] Verify members cannot remove players or disband. Transfer leadership, then confirm remove and disband with the new leader.
 - [ ] Disconnect and reconnect a member and verify online status, cleared offline vitals, and a restored roster within the running server. Check that an unrelated player cannot see the roster.
-- [ ] Use Move Party HUD in and out of a party. Verify pointer capture, Shift+Enter, Escape, Reset, gameplay input restoration, restart persistence of HUD position, and viewport clamping at a smaller resolution.
+- [ ] Use Move Party HUD in and out of a party. Verify pointer capture, Reset, gameplay input restoration, restart persistence of HUD position, and viewport clamping at a smaller resolution.
 - [ ] Compare actual in-game names and specialization data to the API when supported. This build uses character labels and generic icons.
 - [ ] Verify Warden integration and durable party storage in a future implementation. Both are currently absent.
 

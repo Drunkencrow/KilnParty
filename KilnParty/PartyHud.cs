@@ -4,12 +4,17 @@ namespace KilnParty;
 
 internal static class PartyHud
 {
+    internal const string LeaderIconPath = "icons.genericIcons.star5";
+
     internal static void Draw(RenderFrameEvent frame, PartyUpdate view, UiRect bounds, float scale, bool preview)
     {
         var draw = preview ? frame.Draw : frame.PlayHud;
         float x = bounds.X;
         float y = bounds.Y;
         float width = bounds.Width;
+#pragma warning disable KILNX033 // Optional game art on the pinned Kiln runtime.
+        var leaderIcon = view.Rows.Any(row => row.Leader) ? UiGameLook.ArtAt(LeaderIconPath)?.Image : null;
+#pragma warning restore KILNX033
         draw.Text(x, y, view.Name, size: 17 * scale);
         y += 24 * scale;
 
@@ -23,10 +28,20 @@ internal static class PartyHud
             draw.FillCircle(x + 16 * scale, y + 14 * scale, 4 * scale, foreground);
             draw.FillRect(x + 10 * scale, y + 21 * scale, x + 22 * scale, y + 29 * scale, foreground, 3 * scale);
 
-            string label = row.Leader ? $"★ {row.Name}" : row.Name;
+            float nameX = x + 33 * scale;
+            if (row.Leader)
+            {
+                if (leaderIcon is not null)
+                    draw.Image(leaderIcon, nameX, y + 6 * scale, nameX + 11 * scale, y + 17 * scale, foreground);
+                else
+                    draw.Text(nameX, y + 4 * scale, "★", foreground, 14 * scale);
+                nameX += 15 * scale;
+            }
+
+            string label = row.Name;
             if (label.Length > 23)
                 label = label[..22] + "…";
-            draw.Text(x + 33 * scale, y + 4 * scale, label, foreground, 14 * scale);
+            draw.Text(nameX, y + 4 * scale, label, foreground, 14 * scale);
             string status = row.Online ? row.Level is int level ? $"Lv {level}" : "Online" : "Offline";
             draw.Text(x + width - 8 * scale, y + 4 * scale, status, foreground, 12 * scale, TextAlign.Right);
 
