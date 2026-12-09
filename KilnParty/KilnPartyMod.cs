@@ -4,16 +4,16 @@ namespace KilnParty;
 
 public sealed record PartyRow(int Slot, string Name, int? Level, int? Health, int? HealthMax, bool Leader, bool Online,
     PartyIcon PersonalIcon = PartyIcon.None);
-public sealed record PartyUpdate(Guid Id, string Name, bool Full, PartyRow[] Rows, PartyIcon Icon = PartyIcon.None);
+public sealed record PartyUpdate(Guid Id, string Name, bool Full, PartyRow[] Rows);
 
 public sealed record PartyRequest(string Action, int Target = 0, string Name = "",
-    Guid PartyId = default, PartyIcon Icon = PartyIcon.None);
+    PartyIcon Icon = PartyIcon.None);
 public sealed record PartyPerson(int Token, string Name, int? Level, bool Online, bool Leader, bool IsYou);
 public sealed record PartyInvitation(PartyPerson Other, bool Incoming);
 public sealed record PartyInviteNotice(string Inviter, string Party);
 public sealed record PartyManagement(string? Name, bool CanLead, PartyPerson[] Members,
     PartyPerson[] Available, PartyInvitation[] Invitations, string YourLabel, string? Result = null, bool Open = false,
-    Guid PartyId = default, PartyIcon Icon = PartyIcon.None, PartyIcon PersonalIcon = PartyIcon.None,
+    PartyIcon PersonalIcon = PartyIcon.None,
     string PersonalName = "");
 
 public sealed class KilnPartyMod : Mod
@@ -155,9 +155,6 @@ public sealed class KilnPartyMod : Mod
         string? result = request.Action switch
         {
             "view" => null,
-            "set-icon" => _roster.SetIcon(player.AccountId, request.PartyId, request.Icon)
-                ? "Group profile picture updated."
-                : "Only the current party leader can select a supported group picture.",
             "create" or "invite" or "accept" or "decline" or "cancel" or "leave" or "remove" or "transfer" or "disband"
                 => Apply(player.AccountId, request.Action, target, request.Name ?? "",
                     Players.All.Any(p => p.AccountId == target && p.State == PlayerState.InGame)),
@@ -186,7 +183,6 @@ public sealed class KilnPartyMod : Mod
         var profile = _profiles.GetValueOrDefault(viewer, DefaultProfile);
         return new PartyManagement(party?.Name, party?.Leader == viewer, members, available, invitations,
             DisplayName(viewer, online.FirstOrDefault(p => p.AccountId == viewer)),
-            PartyId: party?.Id ?? Guid.Empty, Icon: party?.Icon ?? PartyIcon.None,
             PersonalIcon: profile.Icon, PersonalName: profile.Name);
     }
 
@@ -333,12 +329,12 @@ public sealed class KilnPartyMod : Mod
                     rows[slot] = new PartyRow(slot, DisplayName(id, player), sample.Level, sample.Health, sample.HealthMax,
                         id == party.Leader, sample.Online, _profiles.GetValueOrDefault(id, DefaultProfile).Icon);
                 }
-                current = new PartyUpdate(party.Id, party.Name, true, rows, party.Icon);
+                current = new PartyUpdate(party.Id, party.Name, true, rows);
                 snapshots.Add(party.Id, current);
             }
 
             PartyUpdate message = current;
-            if (previous?.Id == party.Id && previous.Rows.Length == current.Rows.Length && previous.Icon == current.Icon)
+            if (previous?.Id == party.Id && previous.Rows.Length == current.Rows.Length)
             {
                 var changed = current.Rows.Where(row => row != previous.Rows[row.Slot]).ToArray();
                 if (changed.Length == 0)
@@ -423,7 +419,7 @@ public sealed class KilnPartyMod : Mod
         if (ui.Button("Use platform name"))
             SavePersonalProfile(_personalProfile.Icon, "");
         ui.Text($"Personal picture: {(_personalProfile.Icon == PartyIcon.None ? "Default silhouette" : _personalProfile.Icon)}");
-        DrawIconChoices(ui, _personalProfile.Icon, "personal", icon => SavePersonalProfile(icon, _personalProfile.Name));
+        DrawIconChoices(ui, _personalProfile.Icon, icon => SavePersonalProfile(icon, _personalProfile.Name));
 
         var state = Volatile.Read(ref _management);
         if (state is null)
@@ -468,10 +464,7 @@ public sealed class KilnPartyMod : Mod
 
         ui.Separator("Current Party");
         if (state.Name is not null)
-        {
             ui.Text(state.Name);
-            DrawGroupPicture(ui, state);
-        }
         foreach (var member in state.Members)
         {
             ui.Text(PersonLabel(member));
@@ -489,7 +482,10 @@ public sealed class KilnPartyMod : Mod
         if (state.Name is null)
             ui.Text("Create or join a party to invite others.");
         else
-            ui.InputText("Search by display name", ref _search);
+        {
+            ui.Text("Search by display name");
+            ui.InputText("##available-player-search", ref _search);
+        }
         foreach (var person in state.Available.Where(p => p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)))
         {
             ui.Text(PersonLabel(person));
@@ -517,36 +513,28 @@ public sealed class KilnPartyMod : Mod
         }
     }
 
-    private void DrawGroupPicture(UiDraw ui, PartyManagement state)
-    {
-        ui.Text($"Group profile picture: {state.Icon}");
-        if (PartyIcons.Image(state.Icon) is { } preview)
-            ui.Image(preview, 32, 32);
-        if (!state.CanLead)
-            return;
-
-        DrawIconChoices(ui, state.Icon, "group",
-            icon => Send(new PartyRequest("set-icon", PartyId: state.PartyId, Icon: icon)));
-    }
-
-    private static void DrawIconChoices(UiDraw ui, PartyIcon selected, string scope, Action<PartyIcon> select)
+    private static void DrawIconChoices(UiDraw ui, PartyIcon selected, Action<PartyIcon> select)
     {
         foreach (var icon in PartyIcons.Choices)
         {
             if (icon == selected)
                 continue;
 
+            if ((icon == PartyIcon.Diamond && selected != PartyIcon.Star)
+                || (icon == PartyIcon.Triangle && selected != PartyIcon.Circle))
+                ui.SameLine(spacing: 22);
+
             bool clicked;
             if (PartyIcons.Image(icon) is { } image)
             {
-                clicked = ui.ImageButton($"##{scope}-picture-{icon}", image, 26, 26);
+                clicked = ui.ImageButton($"##personal-picture-{icon}", image, 26, 26);
                 ui.SameLine();
                 ui.Text(icon.ToString());
             }
             else
             {
-                string label = icon == PartyIcon.None ? (scope == "personal" ? "Default silhouette" : "Clear picture") : $"{PartyIcons.Symbol(icon)} {icon}";
-                clicked = ui.Button($"{label}##{scope}-picture-{icon}");
+                string label = icon == PartyIcon.None ? "Default silhouette" : $"{PartyIcons.Symbol(icon)} {icon}";
+                clicked = ui.Button($"{label}##personal-picture-{icon}");
             }
             if (clicked)
                 select(icon);

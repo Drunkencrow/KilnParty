@@ -14,7 +14,7 @@ Every player can create, join, leave, invite, and configure their HUD. The leade
 
 ## UI Placement
 
-The F9 window shows the installed KilnParty version. Under **Current Party**, the leader can choose or clear the **Group profile picture**. The selection is shared with party members and appears beside the party name in the HUD.
+The F9 window shows the installed KilnParty version.
 
 The window starts closed. Open KilnParty and choose **UI Placement → Move Party HUD**. Drag the HUD and press **Esc** to finish. Releasing the mouse and exiting placement both save a changed position. **Reset to Default Position** clears the saved location. A preview roster appears while moving the HUD outside a party. Placement uses the existing client-profile preference file in the mod's Kiln data directory.
 

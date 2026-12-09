@@ -64,17 +64,9 @@ public sealed class KilnPartyTests
         Assert.True(roster.Create(1, "Test party"));
         Assert.True(roster.Add(1, 2));
         Assert.True(roster.Create(3, "Other party"));
-        var party = roster.Find(1)!;
-        Assert.True(!roster.SetIcon(2, party.Id, PartyIcon.Star));
-        Assert.True(!roster.SetIcon(1, Guid.Empty, PartyIcon.Star));
-        Assert.True(!roster.SetIcon(1, party.Id, (PartyIcon)999));
-        Assert.True(roster.SetIcon(1, party.Id, PartyIcon.Diamond));
         Assert.True(!roster.Transfer(1, 3));
         Assert.True(!roster.Transfer(2, 1));
         Assert.True(roster.Transfer(1, 2));
-        Assert.True(party.Icon == PartyIcon.Diamond);
-        Assert.True(!roster.SetIcon(1, party.Id, PartyIcon.None));
-        Assert.True(roster.SetIcon(2, party.Id, PartyIcon.None));
         Assert.True(!roster.Disband(1));
         Assert.True(roster.Disband(2));
         Assert.True(roster.Find(1) is null);

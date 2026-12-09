@@ -15,16 +15,7 @@ internal static class PartyHud
 #pragma warning disable KILNX033 // Optional game art on the pinned Kiln runtime.
         var leaderIcon = view.Rows.Any(row => row.Leader) ? UiGameLook.ArtAt(LeaderIconPath)?.Image : null;
 #pragma warning restore KILNX033
-        float titleX = x;
-        if (view.Icon != PartyIcon.None)
-        {
-            if (PartyIcons.Image(view.Icon) is { } picture)
-                draw.Image(picture, x, y, x + 18 * scale, y + 18 * scale);
-            else
-                draw.Text(x, y, PartyIcons.Symbol(view.Icon), size: 17 * scale);
-            titleX += 23 * scale;
-        }
-        draw.Text(titleX, y, view.Name, size: 17 * scale);
+        draw.Text(x, y, view.Name, size: 17 * scale);
         y += 24 * scale;
 
         foreach (var row in view.Rows)

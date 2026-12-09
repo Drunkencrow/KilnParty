@@ -7,7 +7,6 @@ internal sealed class PartyRoster
         public Guid Id { get; } = id;
         public string Name { get; } = name;
         public ulong Leader { get; set; } = leader;
-        public PartyIcon Icon { get; set; }
         public List<ulong> Members { get; } = [leader];
     }
 
@@ -66,15 +65,6 @@ internal sealed class PartyRoster
             return false;
 
         party.Leader = member;
-        return true;
-    }
-
-    public bool SetIcon(ulong actor, Guid partyId, PartyIcon icon)
-    {
-        if (Find(actor) is not { } party || party.Id != partyId || party.Leader != actor || !Enum.IsDefined(icon))
-            return false;
-
-        party.Icon = icon;
         return true;
     }
 

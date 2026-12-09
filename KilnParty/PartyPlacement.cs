@@ -52,6 +52,8 @@ internal sealed class PartyPlacement : IDisposable
             _screen ??= CreatePlacementScreen();
             _screen.Open();
         }
+        ui.SameLine();
+        ui.Text("Press Esc to save position.");
         if (ui.Button("Reset to Default Position"))
         {
             _draft = null;
