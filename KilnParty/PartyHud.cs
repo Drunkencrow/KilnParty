@@ -33,9 +33,16 @@ internal static class PartyHud
                 break;
             Color foreground = row.Online ? new(245, 235, 210) : new(170, 170, 170);
             draw.FillRect(x, y, x + width, y + 44 * scale, new Color(22, 25, 29, 220), 4 * scale);
-            // Original silhouette placeholder, drawn with Kiln primitives.
-            draw.FillCircle(x + 16 * scale, y + 14 * scale, 4 * scale, foreground);
-            draw.FillRect(x + 10 * scale, y + 21 * scale, x + 22 * scale, y + 29 * scale, foreground, 3 * scale);
+            if (PartyIcons.Image(row.PersonalIcon) is { } portrait)
+                draw.Image(portrait, x + 6 * scale, y + 10 * scale, x + 26 * scale, y + 30 * scale, foreground);
+            else if (row.PersonalIcon != PartyIcon.None)
+                draw.Text(x + 16 * scale, y + 9 * scale, PartyIcons.Symbol(row.PersonalIcon), foreground,
+                    18 * scale, TextAlign.Center);
+            else
+            {
+                draw.FillCircle(x + 16 * scale, y + 14 * scale, 4 * scale, foreground);
+                draw.FillRect(x + 10 * scale, y + 21 * scale, x + 22 * scale, y + 29 * scale, foreground, 3 * scale);
+            }
 
             float nameX = x + 33 * scale;
             if (row.Leader)

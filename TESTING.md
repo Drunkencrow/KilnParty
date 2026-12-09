@@ -1,5 +1,11 @@
 # KilnParty testing
 
+## 0.2.6 profiles and invitations
+
+- [ ] With two clients, change the personal picture and display name from F9 and verify both HUDs update. Confirm the group picture stays independent.
+- [ ] Restart the client and reconnect. Verify the local profile is restored and shared again. Verify Use platform name and Default silhouette reset their respective settings.
+- [ ] Send an invitation through F9 and through chat. Verify only the recipient sees a toast, including with F9 closed, and duplicate or rejected invitations produce no toast.
+
 ## 0.2.4 HUD
 
 - [ ] Drag the HUD, release the mouse, and verify the saved location after relaunch. Repeat with Esc, a disconnect, and a server or party change.

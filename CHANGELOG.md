@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6
+
+- Select a personal HUD icon and set a custom display name in F9. Both preferences are saved locally and synchronized to the party server.
+- Notify invited players with a toast that identifies the inviter and party and points them to F9.
+
 ## 0.2.5
 
 - Party leaders can select a shared group profile picture from F9. Party members see it beside the party name in the HUD.

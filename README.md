@@ -4,9 +4,11 @@ KilnParty is an MMO-style party HUD and management window for Enshrouded. The de
 
 ## Install and open
 
-1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.5 targets Kiln 0.2.0-dev.32.18 and mod API 0.2.46. Replace the old party mod on both sides before joining. Import the published ZIP through the Kiln launcher to record which archive you installed, then refresh the update check.
+1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.6 targets Kiln 0.2.0-dev.32.18 and mod API 0.2.46. Replace the old party mod on both sides before joining. Import the published ZIP through the Kiln launcher to record which archive you installed, then refresh the update check.
 2. Press **F9** in game, or enter **/partydev gui** in Enshrouded text chat. F9 can be rebound in Kiln's Keys menu and works with server text chat disabled.
-3. Create a party, find a player under **Available Players**, and send an invitation. The other player opens KilnParty and accepts under **Pending Invitations**.
+3. Create a party, find a player under **Available Players**, and send an invitation. The recipient gets a toast and can respond in F9 under **Pending Invitations**.
+
+In **F9 → Your profile**, select the icon beside your name and save a custom display name of up to 30 characters. **Use platform name** restores the default. The profile stays with your local Kiln profile and is shared with the party server when you connect.
 
 Every player can create, join, leave, invite, and configure their HUD. The leader can remove members, transfer leadership, or disband. Removing and disbanding through the GUI require confirmation. Invites expire in 60 seconds. The development shortcuts **/partydev add** and **/partydev remove** still require admin and party leadership. Leaving as leader through the legacy command disbands the party.
 
@@ -18,7 +20,7 @@ The window starts closed. Open KilnParty and choose **UI Placement → Move Part
 
 ## Data and compatibility
 
-The HUD and management window show the platform display name supplied by Kiln. Offline party members keep their last known name. The pinned SDK does not expose Enshrouded's “Use Character Name” setting or the chosen character name. A silhouette or dot identifies each row. Kiln exposes local skill points, node investment, and broad alignments, but this version has no verified mapping from party members' investments to the named skill-tree branches.
+The HUD and management window use the saved display name when set and the platform name otherwise. Offline party members keep their last known name. The pinned SDK does not expose Enshrouded's “Use Character Name” setting or the chosen character name.
 
 The HUD loads Enshrouded's leadership star from the local game through Kiln's UI asset reader at `icons.genericIcons.star5`. A text star covers missing or still-loading art. Survivor portraits and avatar selection are pending a verified native asset catalog or per-image redistribution permission. The [official wiki copyright policy](https://enshrouded.wiki.gg/wiki/Enshrouded_Wiki:Copyrights) directs readers to each graphical file's license.
 

@@ -2,21 +2,27 @@ using Kiln;
 
 namespace KilnParty;
 
-public sealed record PartyRow(int Slot, string Name, int? Level, int? Health, int? HealthMax, bool Leader, bool Online);
+public sealed record PartyRow(int Slot, string Name, int? Level, int? Health, int? HealthMax, bool Leader, bool Online,
+    PartyIcon PersonalIcon = PartyIcon.None);
 public sealed record PartyUpdate(Guid Id, string Name, bool Full, PartyRow[] Rows, PartyIcon Icon = PartyIcon.None);
 
 public sealed record PartyRequest(string Action, int Target = 0, string Name = "",
     Guid PartyId = default, PartyIcon Icon = PartyIcon.None);
 public sealed record PartyPerson(int Token, string Name, int? Level, bool Online, bool Leader, bool IsYou);
 public sealed record PartyInvitation(PartyPerson Other, bool Incoming);
+public sealed record PartyInviteNotice(string Inviter, string Party);
 public sealed record PartyManagement(string? Name, bool CanLead, PartyPerson[] Members,
     PartyPerson[] Available, PartyInvitation[] Invitations, string YourLabel, string? Result = null, bool Open = false,
-    Guid PartyId = default, PartyIcon Icon = PartyIcon.None);
+    Guid PartyId = default, PartyIcon Icon = PartyIcon.None, PartyIcon PersonalIcon = PartyIcon.None,
+    string PersonalName = "");
 
 public sealed class KilnPartyMod : Mod
 {
     private readonly PartyRoster _roster = new();
     private readonly Dictionary<ulong, MemberState> _memberState = new();
+    private readonly Dictionary<ulong, PlayerProfile> _profiles = new();
+    private sealed record PlayerProfile(PartyIcon Icon = PartyIcon.None, string Name = "");
+    private static readonly PlayerProfile DefaultProfile = new();
     private readonly Dictionary<NetPeer, PartyUpdate> _sent = new();
     private sealed record MemberState(string Name, int? Level = null, int? Health = null,
         int? HealthMax = null, WorldPosition? Position = null, bool Online = false);
@@ -36,6 +42,12 @@ public sealed class KilnPartyMod : Mod
     private string _search = "";
     private PartyRequest? _confirmation;
     private string? _result;
+    private PlayerProfile _personalProfile = DefaultProfile;
+    private PlayerProfile? _confirmedProfile;
+    private uint _iconSession;
+    private long _nextIconSync;
+    private string _profileFile = "";
+    private string _displayNameInput = "";
 
     public override void OnLoad()
     {
@@ -45,14 +57,17 @@ public sealed class KilnPartyMod : Mod
             return;
         }
 
-        _channel = Network.Channel("kiln-party:roster", version: "2")
+        _channel = Network.Channel("kiln-party:roster", version: "3")
             .RegisterJson<PartyUpdate>(Receive, NetDirection.ToClient)
             .RegisterJson<PartyRequest>(HandleRequest, NetDirection.ToServer)
-            .RegisterJson<PartyManagement>(ReceiveManagement, NetDirection.ToClient);
+            .RegisterJson<PartyManagement>(ReceiveManagement, NetDirection.ToClient)
+            .RegisterJson<PartyInviteNotice>(ReceiveInviteNotice, NetDirection.ToClient);
         if (!Client.IsClient)
             Context.Tick.Pre += Publish;
         else
         {
+            _profileFile = Path.Combine(Context.DataDirectory, "personal-profile.json");
+            LoadPersonalProfile();
             Client.Tick += ClearDisconnectedView;
             if (Ui.Available)
             {
@@ -123,6 +138,19 @@ public sealed class KilnPartyMod : Mod
         if (_requestTime.TryGetValue(bucket, out long last) && now - last < (bucket.Item2 ? 500 : 125))
             return;
         _requestTime[bucket] = now;
+        if (request.Action == "set-profile")
+        {
+            if (TryNormalizeProfile(request.Icon, request.Name, out var profile))
+            {
+                if (profile == DefaultProfile)
+                    _profiles.Remove(player.AccountId);
+                else
+                    _profiles[player.AccountId] = profile;
+                _channel.SendTo(context.Sender, Management(player.AccountId));
+            }
+            return;
+        }
+
         var target = _tokens.FirstOrDefault(pair => pair.Value == request.Target).Key;
         string? result = request.Action switch
         {
@@ -155,9 +183,11 @@ public sealed class KilnPartyMod : Mod
         var invitations = _roster.InvitationsFor(viewer, Environment.TickCount64)
             .Select(i => new PartyInvitation(Person(i.Recipient == viewer ? i.Sender : i.Recipient), i.Recipient == viewer))
             .ToArray();
+        var profile = _profiles.GetValueOrDefault(viewer, DefaultProfile);
         return new PartyManagement(party?.Name, party?.Leader == viewer, members, available, invitations,
             DisplayName(viewer, online.FirstOrDefault(p => p.AccountId == viewer)),
-            PartyId: party?.Id ?? Guid.Empty, Icon: party?.Icon ?? PartyIcon.None);
+            PartyId: party?.Id ?? Guid.Empty, Icon: party?.Icon ?? PartyIcon.None,
+            PersonalIcon: profile.Icon, PersonalName: profile.Name);
     }
 
     private int Token(ulong id)
@@ -168,6 +198,9 @@ public sealed class KilnPartyMod : Mod
     }
 
     private string DisplayName(ulong id, Player? player) =>
+        _profiles.TryGetValue(id, out var profile) && profile.Name.Length != 0 ? profile.Name : PlatformName(id, player);
+
+    private string PlatformName(ulong id, Player? player) =>
         string.IsNullOrWhiteSpace(player?.Name)
             ? _memberState.GetValueOrDefault(id)?.Name ?? "Name unavailable"
             : player.Name;
@@ -178,6 +211,8 @@ public sealed class KilnPartyMod : Mod
             return;
         if (state.Result is not null)
             _result = state.Result;
+        _iconSession = Client.ClientWorldSession;
+        _confirmedProfile = new PlayerProfile(state.PersonalIcon, state.PersonalName);
         Volatile.Write(ref _management, state);
         if (state.Open)
             _window?.Show();
@@ -211,8 +246,33 @@ public sealed class KilnPartyMod : Mod
         };
         if (!success)
             return "Party action refused. Check membership, leadership, player availability, or invitation expiry.";
+        if (action == "invite" && _roster.Find(actor) is { } party)
+            NotifyInvite(actor, target, party.Name);
         PruneMemberState();
         return $"Party action complete ({action}).";
+    }
+
+    private void NotifyInvite(ulong actor, ulong target, string party)
+    {
+        if (_channel is null || !Capabilities.Is("kiln.players"))
+            return;
+
+        var players = Players.All;
+        var recipient = players.FirstOrDefault(p => p.AccountId == target && p.State == PlayerState.InGame);
+        if (recipient is null)
+            return;
+        var peer = Network.Peers.FirstOrDefault(p => p.State == NetPeerState.Ready && p.Player == recipient.Entity);
+        if (peer is null)
+            return;
+
+        var inviter = players.FirstOrDefault(p => p.AccountId == actor);
+        _channel.SendTo(peer, new PartyInviteNotice(DisplayName(actor, inviter), party));
+    }
+
+    private static void ReceiveInviteNotice(PartyInviteNotice notice, NetContext context)
+    {
+        if (context.Sender.IsServer && Ui.Available)
+            Hud.Toast($"{notice.Inviter} invited you to {notice.Party}. Press F9 to respond.", seconds: 7);
     }
 
     private static Player? FindCaller(CommandContext context) =>
@@ -266,12 +326,12 @@ public sealed class KilnPartyMod : Mod
                     var vitals = player?.Snapshot();
                     var last = _memberState.GetValueOrDefault(id) ?? new MemberState("Unknown character");
                     var sample = new MemberState(
-                        DisplayName(id, player),
+                        PlatformName(id, player),
                         vitals?.Level is > 0 ? vitals.Level : last.Level,
                         vitals?.Health, vitals?.HealthMax, player?.Position, player is not null);
                     _memberState[id] = sample;
-                    rows[slot] = new PartyRow(slot, sample.Name, sample.Level, sample.Health, sample.HealthMax,
-                        id == party.Leader, sample.Online);
+                    rows[slot] = new PartyRow(slot, DisplayName(id, player), sample.Level, sample.Health, sample.HealthMax,
+                        id == party.Leader, sample.Online, _profiles.GetValueOrDefault(id, DefaultProfile).Icon);
                 }
                 current = new PartyUpdate(party.Id, party.Name, true, rows, party.Icon);
                 snapshots.Add(party.Id, current);
@@ -320,10 +380,18 @@ public sealed class KilnPartyMod : Mod
             Volatile.Write(ref _view, null);
             Volatile.Write(ref _management, null);
             _confirmation = null;
+            _confirmedProfile = null;
             return;
         }
 
         long now = Environment.TickCount64;
+        if ((_iconSession != Client.ClientWorldSession || _confirmedProfile != _personalProfile) && now >= _nextIconSync)
+        {
+            _nextIconSync = now + 1000;
+            var profile = _personalProfile;
+            _channel?.SendToServer(new PartyRequest("set-profile", Name: profile.Name, Icon: profile.Icon));
+        }
+
         if (_window?.Open == true && now >= _nextRefresh)
         {
             _nextRefresh = now + 1000;
@@ -347,6 +415,15 @@ public sealed class KilnPartyMod : Mod
             return;
         ui.Text($"KilnParty {Context.Info.Version}");
         _placement?.Controls(ui, _window);
+        ui.Separator("Your profile");
+        ui.InputText("Display name", ref _displayNameInput, 120);
+        if (ui.Button("Save display name"))
+            SavePersonalProfile(_personalProfile.Icon, _displayNameInput);
+        ui.SameLine();
+        if (ui.Button("Use platform name"))
+            SavePersonalProfile(_personalProfile.Icon, "");
+        ui.Text($"Personal picture: {(_personalProfile.Icon == PartyIcon.None ? "Default silhouette" : _personalProfile.Icon)}");
+        DrawIconChoices(ui, _personalProfile.Icon, "personal", icon => SavePersonalProfile(icon, _personalProfile.Name));
 
         var state = Volatile.Read(ref _management);
         if (state is null)
@@ -448,24 +525,83 @@ public sealed class KilnPartyMod : Mod
         if (!state.CanLead)
             return;
 
+        DrawIconChoices(ui, state.Icon, "group",
+            icon => Send(new PartyRequest("set-icon", PartyId: state.PartyId, Icon: icon)));
+    }
+
+    private static void DrawIconChoices(UiDraw ui, PartyIcon selected, string scope, Action<PartyIcon> select)
+    {
         foreach (var icon in PartyIcons.Choices)
         {
-            if (icon == state.Icon)
+            if (icon == selected)
                 continue;
 
             bool clicked;
             if (PartyIcons.Image(icon) is { } image)
             {
-                clicked = ui.ImageButton($"##group-picture-{icon}", image, 26, 26);
+                clicked = ui.ImageButton($"##{scope}-picture-{icon}", image, 26, 26);
                 ui.SameLine();
                 ui.Text(icon.ToString());
             }
             else
             {
-                clicked = ui.Button(icon == PartyIcon.None ? "Clear picture" : $"{PartyIcons.Symbol(icon)} {icon}");
+                string label = icon == PartyIcon.None ? (scope == "personal" ? "Default silhouette" : "Clear picture") : $"{PartyIcons.Symbol(icon)} {icon}";
+                clicked = ui.Button($"{label}##{scope}-picture-{icon}");
             }
             if (clicked)
-                Send(new PartyRequest("set-icon", PartyId: state.PartyId, Icon: icon));
+                select(icon);
+        }
+    }
+
+    private static bool TryNormalizeProfile(PartyIcon icon, string? name, out PlayerProfile profile)
+    {
+        profile = DefaultProfile;
+        if (!Enum.IsDefined(icon) || name is null || name.Length > 120 || name.Any(char.IsControl))
+            return false;
+
+        string trimmed = name.Trim();
+        if (trimmed.Length > 30)
+            return false;
+        profile = new PlayerProfile(icon, trimmed);
+        return true;
+    }
+
+    private void LoadPersonalProfile()
+    {
+        try
+        {
+            if (File.Exists(_profileFile)
+                && System.Text.Json.JsonSerializer.Deserialize<PlayerProfile>(File.ReadAllText(_profileFile)) is { } saved
+                && TryNormalizeProfile(saved.Icon, saved.Name, out var profile))
+                _personalProfile = profile;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            Log.Info($"Could not read personal profile: {ex.Message}");
+        }
+        _displayNameInput = _personalProfile.Name;
+    }
+
+    private void SavePersonalProfile(PartyIcon icon, string name)
+    {
+        if (!TryNormalizeProfile(icon, name, out var profile))
+        {
+            Hud.Toast("Use a display name of up to 30 characters with no control characters.");
+            return;
+        }
+        try
+        {
+            Directory.CreateDirectory(Context.DataDirectory);
+            string temporary = _profileFile + ".tmp";
+            File.WriteAllText(temporary, System.Text.Json.JsonSerializer.Serialize(profile));
+            File.Move(temporary, _profileFile, overwrite: true);
+            if (profile.Name != _personalProfile.Name || name != _personalProfile.Name)
+                _displayNameInput = profile.Name;
+            _personalProfile = profile;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Hud.Toast("Couldn't save your profile.");
         }
     }
 
