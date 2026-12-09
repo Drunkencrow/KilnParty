@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7
+
+- Arrange personal picture choices in two rows and remove the group picture.
+- Add an Esc save hint beside Move Party HUD.
+- Move the Available Players search label above the search box.
+
 ## 0.2.6
 
 - Select a personal HUD icon and set a custom display name in F9. Both preferences are saved locally and synchronized to the party server.
