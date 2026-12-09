@@ -8,7 +8,7 @@
   <PropertyGroup>
     <KilnModId>kiln-party</KilnModId>
     <KilnModName>KilnParty</KilnModName>
-    <Version>0.2.4</Version>
+    <Version>0.2.5</Version>
     <Description>Server-managed parties and a live party HUD.</Description>
     <KilnSide>both</KilnSide>
     <KilnClients>mod</KilnClients>

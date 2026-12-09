@@ -3,13 +3,15 @@ using Kiln;
 namespace KilnParty;
 
 public sealed record PartyRow(int Slot, string Name, int? Level, int? Health, int? HealthMax, bool Leader, bool Online);
-public sealed record PartyUpdate(Guid Id, string Name, bool Full, PartyRow[] Rows);
+public sealed record PartyUpdate(Guid Id, string Name, bool Full, PartyRow[] Rows, PartyIcon Icon = PartyIcon.None);
 
-public sealed record PartyRequest(string Action, int Target = 0, string Name = "");
+public sealed record PartyRequest(string Action, int Target = 0, string Name = "",
+    Guid PartyId = default, PartyIcon Icon = PartyIcon.None);
 public sealed record PartyPerson(int Token, string Name, int? Level, bool Online, bool Leader, bool IsYou);
 public sealed record PartyInvitation(PartyPerson Other, bool Incoming);
 public sealed record PartyManagement(string? Name, bool CanLead, PartyPerson[] Members,
-    PartyPerson[] Available, PartyInvitation[] Invitations, string YourLabel, string? Result = null, bool Open = false);
+    PartyPerson[] Available, PartyInvitation[] Invitations, string YourLabel, string? Result = null, bool Open = false,
+    Guid PartyId = default, PartyIcon Icon = PartyIcon.None);
 
 public sealed class KilnPartyMod : Mod
 {
@@ -125,6 +127,9 @@ public sealed class KilnPartyMod : Mod
         string? result = request.Action switch
         {
             "view" => null,
+            "set-icon" => _roster.SetIcon(player.AccountId, request.PartyId, request.Icon)
+                ? "Group profile picture updated."
+                : "Only the current party leader can select a supported group picture.",
             "create" or "invite" or "accept" or "decline" or "cancel" or "leave" or "remove" or "transfer" or "disband"
                 => Apply(player.AccountId, request.Action, target, request.Name ?? "",
                     Players.All.Any(p => p.AccountId == target && p.State == PlayerState.InGame)),
@@ -151,7 +156,8 @@ public sealed class KilnPartyMod : Mod
             .Select(i => new PartyInvitation(Person(i.Recipient == viewer ? i.Sender : i.Recipient), i.Recipient == viewer))
             .ToArray();
         return new PartyManagement(party?.Name, party?.Leader == viewer, members, available, invitations,
-            DisplayName(viewer, online.FirstOrDefault(p => p.AccountId == viewer)));
+            DisplayName(viewer, online.FirstOrDefault(p => p.AccountId == viewer)),
+            PartyId: party?.Id ?? Guid.Empty, Icon: party?.Icon ?? PartyIcon.None);
     }
 
     private int Token(ulong id)
@@ -267,12 +273,12 @@ public sealed class KilnPartyMod : Mod
                     rows[slot] = new PartyRow(slot, sample.Name, sample.Level, sample.Health, sample.HealthMax,
                         id == party.Leader, sample.Online);
                 }
-                current = new PartyUpdate(party.Id, party.Name, true, rows);
+                current = new PartyUpdate(party.Id, party.Name, true, rows, party.Icon);
                 snapshots.Add(party.Id, current);
             }
 
             PartyUpdate message = current;
-            if (previous?.Id == party.Id && previous.Rows.Length == current.Rows.Length)
+            if (previous?.Id == party.Id && previous.Rows.Length == current.Rows.Length && previous.Icon == current.Icon)
             {
                 var changed = current.Rows.Where(row => row != previous.Rows[row.Slot]).ToArray();
                 if (changed.Length == 0)
@@ -339,6 +345,7 @@ public sealed class KilnPartyMod : Mod
     {
         if (_window is null)
             return;
+        ui.Text($"KilnParty {Context.Info.Version}");
         _placement?.Controls(ui, _window);
 
         var state = Volatile.Read(ref _management);
@@ -384,7 +391,10 @@ public sealed class KilnPartyMod : Mod
 
         ui.Separator("Current Party");
         if (state.Name is not null)
+        {
             ui.Text(state.Name);
+            DrawGroupPicture(ui, state);
+        }
         foreach (var member in state.Members)
         {
             ui.Text(PersonLabel(member));
@@ -427,6 +437,35 @@ public sealed class KilnPartyMod : Mod
             {
                 Send(new PartyRequest("cancel", person.Token));
             }
+        }
+    }
+
+    private void DrawGroupPicture(UiDraw ui, PartyManagement state)
+    {
+        ui.Text($"Group profile picture: {state.Icon}");
+        if (PartyIcons.Image(state.Icon) is { } preview)
+            ui.Image(preview, 32, 32);
+        if (!state.CanLead)
+            return;
+
+        foreach (var icon in PartyIcons.Choices)
+        {
+            if (icon == state.Icon)
+                continue;
+
+            bool clicked;
+            if (PartyIcons.Image(icon) is { } image)
+            {
+                clicked = ui.ImageButton($"##group-picture-{icon}", image, 26, 26);
+                ui.SameLine();
+                ui.Text(icon.ToString());
+            }
+            else
+            {
+                clicked = ui.Button(icon == PartyIcon.None ? "Clear picture" : $"{PartyIcons.Symbol(icon)} {icon}");
+            }
+            if (clicked)
+                Send(new PartyRequest("set-icon", PartyId: state.PartyId, Icon: icon));
         }
     }
 

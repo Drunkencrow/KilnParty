@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+
+- Party leaders can select a shared group profile picture from F9. Party members see it beside the party name in the HUD.
+- Display the installed KilnParty version in F9 and publish release bindings so Kiln can identify the installed archive.
+
 ## 0.2.4
 
 - Automatically save HUD placement when the player releases a drag or exits placement. Escape now finishes placement.
