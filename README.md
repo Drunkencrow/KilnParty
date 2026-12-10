@@ -4,7 +4,7 @@ KilnParty is an MMO-style party HUD and management window for Enshrouded. The de
 
 ## Install and open
 
-1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.7 targets Kiln 0.2.0-dev.32.18 and mod API 0.2.46. Replace the old party mod on both sides before joining. Import the published ZIP through the Kiln launcher to record which archive you installed, then refresh the update check.
+1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.8 targets Kiln 0.2.0-dev.32.18 and mod API 0.2.46. Replace the old party mod on both sides before joining. Import the published ZIP through the Kiln launcher to record which archive you installed, then refresh the update check.
 2. Press **F9** in game, or enter **/partydev gui** in Enshrouded text chat. F9 can be rebound in Kiln's Keys menu and works with server text chat disabled.
 3. Create a party, find a player under **Available Players**, and send an invitation. The recipient gets a toast and can respond in F9 under **Pending Invitations**.
 

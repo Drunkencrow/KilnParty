@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.8 (unreleased)
 
 - Add 28 supplied Survivor portraits to the local avatar catalog, with square PNG copies for offline use.
 
