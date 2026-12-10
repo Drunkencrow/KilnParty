@@ -14,6 +14,7 @@
     <KilnClients>mod</KilnClients>
     <KilnUpdatesRepository>Drunkencrow/KilnParty</KilnUpdatesRepository>
     <KilnUpdatesChannel>prerelease</KilnUpdatesChannel>
+    <KilnPackExclude>assets/cooked/**;assets/avatars/Craftspeople/**;assets/avatars/Assistants/**;assets/avatars/Villagers/**</KilnPackExclude>
     <!-- <PackageLicenseExpression>MIT</PackageLicenseExpression>   the licence others may use it under (kiln.mod.json "license") -->
     <!-- Kiln service assemblies this mod uses (they ship with Kiln, never with the mod). -->
     <KilnServices>Players;Chat;Network;Ui;Client</KilnServices>
@@ -24,6 +25,9 @@
     <KilnTestsAutoRun>true</KilnTestsAutoRun>
     <KilnServer>$(MSBuildProjectDirectory)\..\.kilnparty-tools\server</KilnServer>
   </PropertyGroup>
+  <ItemGroup>
+    <None Remove="assets/avatars/Craftspeople/**;assets/avatars/Assistants/**;assets/avatars/Villagers/**" />
+  </ItemGroup>
   <!-- Other mods this one needs:
   <ItemGroup>
     <KilnDependency Include="some-mod" Version="^1.0" />

@@ -1,5 +1,11 @@
 # KilnParty testing
 
+## Unreleased avatar grid
+
+- [ ] Resize the F9 window and change UI scale. Verify the avatar grid reflows, scrolls vertically, keeps cells aligned, and highlights the chosen avatar.
+- [ ] Verify long custom names wrap in F9 and fit beside the status in the HUD. Check the leader star and confirm buttons at narrow widths.
+- [ ] With an approved portrait catalog on both clients and none on the server, select the same portrait on two clients and check the HUD and party manager with local game art or approved packaged PNGs. Restart one client and verify its selection is restored. Check the silhouette fallback with a missing portrait.
+
 ## 0.2.6 profiles and invitations
 
 - [ ] With two clients, change the personal picture and display name from F9 and verify both HUDs update. Check that the selected icon replaces the silhouette beside the name.

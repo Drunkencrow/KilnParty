@@ -12,6 +12,7 @@ internal sealed class PartyPlacement : IDisposable
          new PartyRow(1, "Party member", 10, 126, 200, false, true)]);
 
     private readonly string _path;
+    private readonly SurvivorPortraits _portraits;
     private UiScreen? _screen;
     private Saved? _saved;
     private Saved? _draft;
@@ -20,8 +21,9 @@ internal sealed class PartyPlacement : IDisposable
     private bool _wasHeld;
     private string? _status;
 
-    public PartyPlacement(string dataDirectory)
+    public PartyPlacement(string dataDirectory, SurvivorPortraits portraits)
     {
+        _portraits = portraits;
         _path = Path.Combine(dataDirectory, "hud-placement.json");
         try
         {
@@ -42,7 +44,10 @@ internal sealed class PartyPlacement : IDisposable
     public void Controls(UiDraw ui, UiWindow settings)
     {
         ui.Separator("UI Placement");
-        if (ui.Button("Move Party HUD"))
+        const string saveHint = "Press Esc to save position.";
+        bool hintFits = ui.MeasureText("Move Party HUD").Width + ui.MeasureText(saveHint).Width
+            + 4 * MathF.Ceiling(8 * ui.Scale) <= ui.Cursor.AvailWidth;
+        if (KilnPartyMod.SettingsButton(ui, "Move Party HUD"))
         {
             _draft = _saved;
             _offset = null;
@@ -52,9 +57,10 @@ internal sealed class PartyPlacement : IDisposable
             _screen ??= CreatePlacementScreen();
             _screen.Open();
         }
-        ui.SameLine();
-        ui.Text("Press Esc to save position.");
-        if (ui.Button("Reset to Default Position"))
+        if (hintFits)
+            ui.SameLine();
+        ui.TextWrapped(saveHint);
+        if (KilnPartyMod.SettingsButton(ui, "Reset to Default Position"))
         {
             _draft = null;
             SavePosition();
@@ -112,7 +118,7 @@ internal sealed class PartyPlacement : IDisposable
         var position = editing ? _draft : _saved;
         _bounds = new UiRect(position is null ? Math.Min(24 * scale, maxX) : position.X * maxX,
             position is null ? Math.Min(145 * scale, maxY) : position.Y * maxY, width, height);
-        PartyHud.Draw(frame, view, _bounds, scale, editing);
+        PartyHud.Draw(frame, view, _bounds, scale, editing, _portraits);
         if (editing)
         {
             frame.Draw.Text(frame.Width / 2, 28 * scale, "Click and drag to move. Press Esc to finish.",

@@ -1,0 +1,114 @@
+[
+  {
+    "id": "alchemist",
+    "name": "Alchemist"
+  },
+  {
+    "id": "ancient-researcher",
+    "name": "Ancient Researcher"
+  },
+  {
+    "id": "barber",
+    "name": "Barber"
+  },
+  {
+    "id": "bard",
+    "name": "Bard"
+  },
+  {
+    "id": "blacksmith",
+    "name": "Blacksmith"
+  },
+  {
+    "id": "carpenter",
+    "name": "Carpenter"
+  },
+  {
+    "id": "collector",
+    "name": "Collector"
+  },
+  {
+    "id": "farmer",
+    "name": "Farmer"
+  },
+  {
+    "id": "fisher",
+    "name": "Fisher"
+  },
+  {
+    "id": "hunter",
+    "name": "Hunter"
+  },
+  {
+    "id": "lunar-new-year-trader",
+    "name": "Lunar New Year Trader"
+  },
+  {
+    "id": "alchemist-assistant",
+    "name": "Alchemist Assistant"
+  },
+  {
+    "id": "bard-assistant",
+    "name": "Bard Assistant"
+  },
+  {
+    "id": "carpenter-assistant",
+    "name": "Carpenter Assistant"
+  },
+  {
+    "id": "collector-assistant",
+    "name": "Collector Assistant"
+  },
+  {
+    "id": "farmer-assistant",
+    "name": "Farmer Assistant"
+  },
+  {
+    "id": "hunter-assistant",
+    "name": "Hunter Assistant"
+  },
+  {
+    "id": "rochelle-anders",
+    "name": "Rochelle Anders"
+  },
+  {
+    "id": "anton-godwin",
+    "name": "Anton Godwin"
+  },
+  {
+    "id": "gabrielle-fairburn",
+    "name": "Gabrielle Fairburn"
+  },
+  {
+    "id": "gunther-galeforth",
+    "name": "Gunther Galeforth"
+  },
+  {
+    "id": "hannah-reed",
+    "name": "Hannah Reed"
+  },
+  {
+    "id": "hugo-vanderhall",
+    "name": "Hugo Vanderhall"
+  },
+  {
+    "id": "kaori-conway",
+    "name": "Kaori Conway"
+  },
+  {
+    "id": "marianne-reed",
+    "name": "Marianne Reed"
+  },
+  {
+    "id": "oscar-godwin",
+    "name": "Oscar Godwin"
+  },
+  {
+    "id": "ramone-jones",
+    "name": "Ramone Jones"
+  },
+  {
+    "id": "robert-gibson",
+    "name": "Robert Gibson"
+  }
+]

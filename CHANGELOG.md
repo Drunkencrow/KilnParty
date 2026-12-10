@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Add 28 supplied Survivor portraits to the local avatar catalog, with square PNG copies for offline use.
+
+- Use a responsive, scrollable personal avatar grid with a consistent selection border and full names on hover.
+- Resolve Survivor portraits through verified native game UI art references or local PNGs and preserve their aspect ratios.
+- Save and synchronize stable portrait IDs even when a server or client lacks the catalog. Show the silhouette when art is unavailable.
+- Wrap long avatar labels and narrow F9 button captions while keeping the existing theme.
+- Show personal avatars in party management and fit long HUD names to the width next to the status.
+
 ## 0.2.7
 
 - Arrange personal picture choices in two rows and remove the group picture.
