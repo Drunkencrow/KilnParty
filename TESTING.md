@@ -1,6 +1,20 @@
 # KilnParty testing
 
-## Unreleased avatar grid
+## Unreleased 0.2.10
+
+- [ ] In F9, test the smallest usable window and narrow, wide, and high-DPI displays. Check controls, long unbroken names, the profile inputs, the avatar folder disclosure indicators, and scroll access to all sections.
+- [ ] Change Enshrouded's UI scale in game. Check F9, notifications, HUD, placement preview, and saved position. Change Kiln's match setting and verify the native F9 behavior.
+- [ ] Switch between all health colors, enter valid and invalid hex values, and verify live preview, numeric contrast, deceased status, reset, and persistence after restart.
+- [ ] Use three clients with a matching custom PNG, a byte-identical copy with a different name, and a differently encoded or absent copy. Confirm silhouettes on the unmatched client, then add the exact file and refresh without reconnecting.
+- [ ] Open the avatar directory from F9 and refresh nested folders containing valid, corrupt, and oversized images. Reopen F9 and verify the selected folder expands.
+
+## 0.2.9 GUI and HUD
+
+- [ ] Expand and collapse Default Icons and the Survivor categories. Verify only the selected branch opens by default and that all expanded grids align as the window and UI scale change.
+- [ ] Check that the larger portraits fit the original HUD rows, the leader star remains separate, and names, levels, and health bars align.
+- [ ] With F9 open or the HUD being dragged, join a world, fast travel, respawn, and return to the main menu. At each detected loading screen, check HUD, window, placement, input capture, and notice visibility. After gameplay resumes, check the saved position, unchanged party membership, updated health and online status, and that F9 remains closed.
+
+## Avatar grid
 
 - [ ] Resize the F9 window and change UI scale. Verify the avatar grid reflows, scrolls vertically, keeps cells aligned, and highlights the chosen avatar.
 - [ ] Verify long custom names wrap in F9 and fit beside the status in the HUD. Check the leader star and confirm buttons at narrow widths.
@@ -9,7 +23,7 @@
 ## 0.2.6 profiles and invitations
 
 - [ ] With two clients, change the personal picture and display name from F9 and verify both HUDs update. Check that the selected icon replaces the silhouette beside the name.
-- [ ] Restart the client and reconnect. Verify the local profile is restored and shared again. Verify Use platform name and Default silhouette reset their respective settings.
+- [ ] Restart the client and reconnect. Verify the local profile is restored and shared again. Verify Use Steam name and Default silhouette reset their respective settings.
 - [ ] Send an invitation through F9 and through chat. Verify only the recipient sees a toast, including with F9 closed, and duplicate or rejected invitations produce no toast.
 
 ## 0.2.4 HUD

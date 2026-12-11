@@ -7,7 +7,7 @@ internal static class PartyHud
     internal const string LeaderIconPath = "icons.genericIcons.star5";
 
     internal static void Draw(RenderFrameEvent frame, PartyUpdate view, UiRect bounds, float scale, bool preview,
-        SurvivorPortraits portraits)
+        SurvivorPortraits portraits, HealthBarSettings.BarColors colors)
     {
         var draw = preview ? frame.Draw : frame.PlayHud;
         float x = bounds.X;
@@ -25,27 +25,34 @@ internal static class PartyHud
                 break;
             Color foreground = row.Online ? new(245, 235, 210) : new(170, 170, 170);
             draw.FillRect(x, y, x + width, y + 44 * scale, new Color(22, 25, 29, 220), 4 * scale);
-            var icon = row.Portrait is null ? row.PersonalIcon : PartyIcon.None;
-            if (portraits.Image(row.Portrait) is { } survivor)
+            const float avatarSize = 30;
+            float size = avatarSize * scale;
+            float centerX = x + 20 * scale;
+            float centerY = y + 22 * scale;
+            var icon = PartyIcons.Fallback(row.PersonalIcon, row.Portrait);
+            var image = row.Portrait is null ? PartyIcons.Image(icon) : portraits.Image(row.Portrait);
+            if (image is not null)
             {
-                var (imageWidth, imageHeight) = SurvivorPortraits.Fit(survivor, 20 * scale);
-                float centerX = x + 16 * scale;
-                float centerY = y + 20 * scale;
-                draw.Image(survivor, centerX - imageWidth / 2, centerY - imageHeight / 2,
-                    centerX + imageWidth / 2, centerY + imageHeight / 2);
+                var (imageWidth, imageHeight) = SurvivorPortraits.Fit(image, size);
+                draw.Image(image, centerX - imageWidth / 2, centerY - imageHeight / 2,
+                    centerX + imageWidth / 2, centerY + imageHeight / 2,
+                    row.Portrait is null ? foreground : null);
             }
-            else if (PartyIcons.Image(icon) is { } picture)
-                draw.Image(picture, x + 6 * scale, y + 10 * scale, x + 26 * scale, y + 30 * scale, foreground);
             else if (icon != PartyIcon.None)
-                draw.Text(x + 16 * scale, y + 9 * scale, PartyIcons.Symbol(icon), foreground,
-                    18 * scale, TextAlign.Center);
+            {
+                string symbol = PartyIcons.Symbol(icon);
+                float symbolHeight = draw.MeasureText(symbol, size).Height;
+                draw.Text(centerX, centerY - symbolHeight / 2, symbol, foreground, size, TextAlign.Center);
+            }
             else
             {
-                draw.FillCircle(x + 16 * scale, y + 14 * scale, 4 * scale, foreground);
-                draw.FillRect(x + 10 * scale, y + 21 * scale, x + 22 * scale, y + 29 * scale, foreground, 3 * scale);
+                draw.FillCircle(centerX, centerY - 6 * scale, 6 * scale, foreground);
+                draw.FillRect(centerX - 9 * scale, centerY + 2 * scale, centerX + 9 * scale,
+                    centerY + 12 * scale, foreground, 4 * scale);
             }
 
-            float nameX = x + 33 * scale;
+            float nameColumn = x + 42 * scale;
+            float nameX = nameColumn;
             if (row.Leader)
             {
                 if (leaderIcon is not null)
@@ -55,7 +62,8 @@ internal static class PartyHud
                 nameX += 15 * scale;
             }
 
-            string status = row.Online ? row.Level is int level ? $"Lv {level}" : "Online" : "Offline";
+            string status = !row.Online ? "Offline" : row.Health is <= 0 ? "Deceased"
+                : row.Level is int level ? $"Lv {level}" : "Online";
             float statusX = x + width - 8 * scale;
             float nameWidth = statusX - draw.MeasureText(status, 12 * scale).Width - nameX - 6 * scale;
             string label = PartyText.Fit(row.Name, nameWidth, text => draw.MeasureText(text, 14 * scale).Width);
@@ -64,13 +72,23 @@ internal static class PartyHud
 
             if (row.Online && row.Health is int health && row.HealthMax is > 0 and int max)
             {
-                float left = x + 33 * scale;
+                float left = nameColumn;
                 float right = x + width - 8 * scale;
                 float fraction = Math.Clamp((float)health / max, 0, 1);
-                draw.FillRect(left, y + 25 * scale, right, y + 40 * scale, new Color(62, 35, 35));
+                draw.FillRect(left, y + 25 * scale, right, y + 40 * scale, colors.Missing);
                 if (fraction > 0)
-                    draw.FillRect(left, y + 25 * scale, left + (right - left) * fraction, y + 40 * scale, new Color(158, 52, 47));
-                draw.Text((left + right) / 2, y + 25 * scale, $"{health} / {max}", size: 12 * scale, align: TextAlign.Center);
+                    draw.FillRect(left, y + 25 * scale, left + (right - left) * fraction, y + 40 * scale, colors.Fill);
+                float font = 12 * scale;
+                float middle = (left + right) / 2;
+                string value = PartyText.Fit($"{health} / {max}", right - left,
+                    text => draw.MeasureText(text, font).Width);
+                if (!colors.Default)
+                {
+                    float half = draw.MeasureText(value, font).Width / 2 + 3 * scale;
+                    draw.FillRect(Math.Max(left, middle - half), y + 25 * scale,
+                        Math.Min(right, middle + half), y + 40 * scale, new Color(10, 11, 13, 230));
+                }
+                draw.Text(middle, y + 25 * scale, value, size: font, align: TextAlign.Center);
             }
             y += 48 * scale;
         }

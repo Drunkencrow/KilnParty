@@ -1,6 +1,23 @@
 # Changelog
 
-## 0.2.8 (unreleased)
+## Unreleased
+
+### 0.2.10
+
+- Match Enshrouded’s UI scale in the F9 manager and pixel-drawn overlays, and improve text containment across the layout.
+- Add local health bar color presets, a custom hex color, a live preview, and a reset to the original red.
+- Open the selected avatar’s folder when F9 opens and show expansion indicators for nested folders.
+- Add a local Custom Avatars folder with PNG validation and refresh. Share content IDs through party updates and use the silhouette when the receiving client lacks the matching image.
+
+### 0.2.9
+
+- Rename the profile reset button to Use Steam name.
+- Group avatars into expandable folders based on the supplied portrait categories and open the selected avatar’s folder by default.
+- Increase party HUD avatars from 20 × 20 to 30 × 30 logical pixels and center them in the existing rows.
+- Hide party UI on loading, title, and main-menu screens. Save and close active HUD placement and resume the HUD when gameplay returns.
+- Keep the displayed party roster through temporary loading and continue live health and online updates.
+
+## 0.2.8
 
 - Add 28 supplied Survivor portraits to the local avatar catalog, with square PNG copies for offline use.
 

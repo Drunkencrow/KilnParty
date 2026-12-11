@@ -43,7 +43,7 @@ internal sealed class PartyPlacement : IDisposable
 
     public void Controls(UiDraw ui, UiWindow settings)
     {
-        ui.Separator("UI Placement");
+        KilnPartyMod.DrawSection(ui, "UI Placement");
         const string saveHint = "Press Esc to save position.";
         bool hintFits = ui.MeasureText("Move Party HUD").Width + ui.MeasureText(saveHint).Width
             + 4 * MathF.Ceiling(8 * ui.Scale) <= ui.Cursor.AvailWidth;
@@ -66,7 +66,7 @@ internal sealed class PartyPlacement : IDisposable
             SavePosition();
         }
         if (_status is not null)
-            ui.Text(_status);
+            ui.TextWrapped(_status);
     }
 
     private UiScreen CreatePlacementScreen()
@@ -94,23 +94,18 @@ internal sealed class PartyPlacement : IDisposable
         return screen;
     }
 
-    public void Draw(RenderFrameEvent frame, PartyUpdate? party)
+    public UiRect? Draw(RenderFrameEvent frame, PartyUpdate? party, HealthBarSettings.BarColors colors)
     {
         bool editing = _screen?.IsOpen == true;
-        if (editing && frame.Screen.Kind is ScreenKind.MainMenu or ScreenKind.Loading or ScreenKind.Title)
-        {
-            _screen?.Close();
-            return;
-        }
         if (!editing && (!frame.PlayHudShown || party is null))
-            return;
+            return null;
 
         var view = party ?? Preview;
         float unscaledHeight = 24 + view.Rows.Length * 48;
-        float scale = Math.Min(Math.Clamp(frame.Scale, 0.75f, 1.75f),
+        float scale = Math.Min(PartyUiScale.ForOverlay(frame),
             Math.Min(frame.Width / 236, frame.Height / unscaledHeight));
         if (scale <= 0)
-            return;
+            return null;
         float width = 236 * scale;
         float height = unscaledHeight * scale;
         float maxX = Math.Max(0, frame.Width - width);
@@ -118,12 +113,22 @@ internal sealed class PartyPlacement : IDisposable
         var position = editing ? _draft : _saved;
         _bounds = new UiRect(position is null ? Math.Min(24 * scale, maxX) : position.X * maxX,
             position is null ? Math.Min(145 * scale, maxY) : position.Y * maxY, width, height);
-        PartyHud.Draw(frame, view, _bounds, scale, editing, _portraits);
+        PartyHud.Draw(frame, view, _bounds, scale, editing, _portraits, colors);
         if (editing)
         {
-            frame.Draw.Text(frame.Width / 2, 28 * scale, "Click and drag to move. Press Esc to finish.",
-                size: 16 * scale, align: TextAlign.Center);
+            float font = 16 * scale;
+            float widthLimit = frame.Width - 16 * scale;
+            string hint = PartyText.Fit("Click and drag to move. Press Esc to finish.", widthLimit,
+                text => frame.Draw.MeasureText(text, font).Width);
+            float hintHeight = frame.Draw.MeasureText(hint, font).Height;
+            float gap = 8 * scale;
+            if (_bounds.Y >= hintHeight + gap)
+                frame.Draw.Text(frame.Width / 2, gap, hint, size: font, align: TextAlign.Center);
+            else if (_bounds.Y + _bounds.Height + hintHeight + gap <= frame.Height)
+                frame.Draw.Text(frame.Width / 2, frame.Height - hintHeight - gap, hint,
+                    size: font, align: TextAlign.Center);
         }
+        return _bounds;
     }
 
     private void CapturePointer(UiDraw ui)
@@ -169,11 +174,15 @@ internal sealed class PartyPlacement : IDisposable
         }
     }
 
-    public void Dispose()
+    public void Finish()
     {
         if (_screen?.IsOpen == true)
             _screen.Close();
+    }
+
+    public void Dispose()
+    {
+        Finish();
         _screen?.Dispose();
     }
 }
-

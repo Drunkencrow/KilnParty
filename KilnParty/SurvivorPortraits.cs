@@ -5,12 +5,13 @@ namespace KilnParty;
 
 internal sealed class SurvivorPortraits
 {
-    internal sealed record Entry(string Id, string Name, string? GameArt = null);
+    internal sealed record Entry(string Id, string Name, string? GameArt = null, string? Folder = null);
 
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, UiImage?> _images = new(StringComparer.Ordinal);
     private readonly string _directory;
     private readonly Action<string> _report;
+    internal CustomAvatars? Custom { get; set; }
 
     internal SurvivorPortraits(string modDirectory, Action<string> report)
     {
@@ -25,7 +26,7 @@ internal sealed class SurvivorPortraits
             var entries = JsonSerializer.Deserialize<Entry[]>(File.ReadAllText(catalog), JsonSerializerOptions.Web);
             foreach (var entry in entries ?? [])
             {
-                if (entry is not null && IsValidId(entry.Id) && !string.IsNullOrWhiteSpace(entry.Name)
+                if (entry is not null && IsSurvivorId(entry.Id) && !string.IsNullOrWhiteSpace(entry.Name)
                     && !entry.Name.Any(char.IsControl))
                     _entries.TryAdd(entry.Id, entry);
             }
@@ -36,17 +37,56 @@ internal sealed class SurvivorPortraits
         }
     }
 
-    internal IEnumerable<Entry> Entries => _entries.Values;
+    internal sealed class AvatarFolder(string name)
+    {
+        internal string Name { get; } = name;
+        internal SortedDictionary<string, AvatarFolder> Children { get; } = new(StringComparer.OrdinalIgnoreCase);
+        internal List<Entry> Entries { get; } = [];
+        internal bool Open { get; set; }
 
-    internal bool Contains(string? id) => id is not null && _entries.ContainsKey(id);
+        internal void Add(Entry entry)
+        {
+            var folder = this;
+            foreach (string name in (entry.Folder ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!folder.Children.TryGetValue(name, out var child))
+                    folder.Children.Add(name, child = new AvatarFolder(name));
+                folder = child;
+            }
+            folder.Entries.Add(entry);
+        }
 
-    internal static bool IsValidId(string? id) =>
-        id is { Length: > 0 and <= 64 } &&
+        internal bool OpenSelection(string? portrait)
+        {
+            bool selected = Entries.Any(entry => entry.Id == portrait);
+            foreach (var child in Children.Values)
+                selected |= child.OpenSelection(portrait);
+            return Open = selected;
+        }
+    }
+
+    internal AvatarFolder CreateFolders()
+    {
+        var root = new AvatarFolder("Survivors");
+        foreach (var entry in _entries.Values)
+            root.Add(entry);
+        return root;
+    }
+
+    internal bool Contains(string? id) => id is not null
+        && (CustomAvatars.IsId(id) ? Custom?.Contains(id) == true : _entries.ContainsKey(id));
+
+    internal static bool IsValidId(string? id) => CustomAvatars.IsId(id) || IsSurvivorId(id);
+
+    private static bool IsSurvivorId(string? id) =>
+        id is { Length: > 0 and <= 64 } && !id.StartsWith("custom-", StringComparison.Ordinal) &&
         id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
 
     // Called from client rendering. Native art can become available after the first lookup.
     internal UiImage? Image(string? id)
     {
+        if (id is not null && CustomAvatars.IsId(id))
+            return Custom?.Image(id);
         if (id is null || !_entries.TryGetValue(id, out var entry))
             return null;
 

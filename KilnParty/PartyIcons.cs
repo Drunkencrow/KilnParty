@@ -15,6 +15,9 @@ internal static class PartyIcons
 {
     internal static readonly PartyIcon[] Choices = Enum.GetValues<PartyIcon>();
 
+    internal static PartyIcon Fallback(PartyIcon icon, string? portrait) =>
+        portrait is null ? icon : PartyIcon.None;
+
     internal static string Symbol(PartyIcon icon) => icon switch
     {
         PartyIcon.Star => "★",

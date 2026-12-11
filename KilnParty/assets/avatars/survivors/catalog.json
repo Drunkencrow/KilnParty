@@ -1,114 +1,142 @@
 [
   {
     "id": "alchemist",
-    "name": "Alchemist"
+    "name": "Alchemist",
+    "folder": "Craftspeople"
   },
   {
     "id": "ancient-researcher",
-    "name": "Ancient Researcher"
+    "name": "Ancient Researcher",
+    "folder": "Craftspeople"
   },
   {
     "id": "barber",
-    "name": "Barber"
+    "name": "Barber",
+    "folder": "Craftspeople"
   },
   {
     "id": "bard",
-    "name": "Bard"
+    "name": "Bard",
+    "folder": "Craftspeople"
   },
   {
     "id": "blacksmith",
-    "name": "Blacksmith"
+    "name": "Blacksmith",
+    "folder": "Craftspeople"
   },
   {
     "id": "carpenter",
-    "name": "Carpenter"
+    "name": "Carpenter",
+    "folder": "Craftspeople"
   },
   {
     "id": "collector",
-    "name": "Collector"
+    "name": "Collector",
+    "folder": "Craftspeople"
   },
   {
     "id": "farmer",
-    "name": "Farmer"
+    "name": "Farmer",
+    "folder": "Craftspeople"
   },
   {
     "id": "fisher",
-    "name": "Fisher"
+    "name": "Fisher",
+    "folder": "Craftspeople"
   },
   {
     "id": "hunter",
-    "name": "Hunter"
+    "name": "Hunter",
+    "folder": "Craftspeople"
   },
   {
     "id": "lunar-new-year-trader",
-    "name": "Lunar New Year Trader"
+    "name": "Lunar New Year Trader",
+    "folder": "Craftspeople"
   },
   {
     "id": "alchemist-assistant",
-    "name": "Alchemist Assistant"
+    "name": "Alchemist Assistant",
+    "folder": "Assistants"
   },
   {
     "id": "bard-assistant",
-    "name": "Bard Assistant"
+    "name": "Bard Assistant",
+    "folder": "Assistants"
   },
   {
     "id": "carpenter-assistant",
-    "name": "Carpenter Assistant"
+    "name": "Carpenter Assistant",
+    "folder": "Assistants"
   },
   {
     "id": "collector-assistant",
-    "name": "Collector Assistant"
+    "name": "Collector Assistant",
+    "folder": "Assistants"
   },
   {
     "id": "farmer-assistant",
-    "name": "Farmer Assistant"
+    "name": "Farmer Assistant",
+    "folder": "Assistants"
   },
   {
     "id": "hunter-assistant",
-    "name": "Hunter Assistant"
+    "name": "Hunter Assistant",
+    "folder": "Assistants"
   },
   {
     "id": "rochelle-anders",
-    "name": "Rochelle Anders"
+    "name": "Rochelle Anders",
+    "folder": "Assistants"
   },
   {
     "id": "anton-godwin",
-    "name": "Anton Godwin"
+    "name": "Anton Godwin",
+    "folder": "Villagers"
   },
   {
     "id": "gabrielle-fairburn",
-    "name": "Gabrielle Fairburn"
+    "name": "Gabrielle Fairburn",
+    "folder": "Villagers"
   },
   {
     "id": "gunther-galeforth",
-    "name": "Gunther Galeforth"
+    "name": "Gunther Galeforth",
+    "folder": "Villagers"
   },
   {
     "id": "hannah-reed",
-    "name": "Hannah Reed"
+    "name": "Hannah Reed",
+    "folder": "Villagers"
   },
   {
     "id": "hugo-vanderhall",
-    "name": "Hugo Vanderhall"
+    "name": "Hugo Vanderhall",
+    "folder": "Villagers"
   },
   {
     "id": "kaori-conway",
-    "name": "Kaori Conway"
+    "name": "Kaori Conway",
+    "folder": "Villagers"
   },
   {
     "id": "marianne-reed",
-    "name": "Marianne Reed"
+    "name": "Marianne Reed",
+    "folder": "Villagers"
   },
   {
     "id": "oscar-godwin",
-    "name": "Oscar Godwin"
+    "name": "Oscar Godwin",
+    "folder": "Villagers"
   },
   {
     "id": "ramone-jones",
-    "name": "Ramone Jones"
+    "name": "Ramone Jones",
+    "folder": "Villagers"
   },
   {
     "id": "robert-gibson",
-    "name": "Robert Gibson"
+    "name": "Robert Gibson",
+    "folder": "Villagers"
   }
 ]

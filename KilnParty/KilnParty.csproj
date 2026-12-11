@@ -8,13 +8,13 @@
   <PropertyGroup>
     <KilnModId>kiln-party</KilnModId>
     <KilnModName>KilnParty</KilnModName>
-    <Version>0.2.8</Version>
+    <Version>0.2.10</Version>
     <Description>Server-managed parties and a live party HUD.</Description>
     <KilnSide>both</KilnSide>
     <KilnClients>mod</KilnClients>
     <KilnUpdatesRepository>Drunkencrow/KilnParty</KilnUpdatesRepository>
     <KilnUpdatesChannel>prerelease</KilnUpdatesChannel>
-    <KilnPackExclude>assets/cooked/**;assets/avatars/Craftspeople/**;assets/avatars/Assistants/**;assets/avatars/Villagers/**</KilnPackExclude>
+    <KilnPackExclude>CustomAvatars/**;**/CustomAvatars/**;assets/cooked/**;assets/avatars/Craftspeople/**;assets/avatars/Assistants/**;assets/avatars/Villagers/**</KilnPackExclude>
     <!-- <PackageLicenseExpression>MIT</PackageLicenseExpression>   the licence others may use it under (kiln.mod.json "license") -->
     <!-- Kiln service assemblies this mod uses (they ship with Kiln, never with the mod). -->
     <KilnServices>Players;Chat;Network;Ui;Client</KilnServices>
@@ -26,7 +26,7 @@
     <KilnServer>$(MSBuildProjectDirectory)\..\.kilnparty-tools\server</KilnServer>
   </PropertyGroup>
   <ItemGroup>
-    <None Remove="assets/avatars/Craftspeople/**;assets/avatars/Assistants/**;assets/avatars/Villagers/**" />
+    <None Remove="CustomAvatars/**;**/CustomAvatars/**;assets/avatars/Craftspeople/**;assets/avatars/Assistants/**;assets/avatars/Villagers/**" />
   </ItemGroup>
   <!-- Other mods this one needs:
   <ItemGroup>
