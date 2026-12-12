@@ -1,6 +1,39 @@
 # KilnParty testing
 
-## Unreleased 0.2.10
+## 0.2.14
+
+Pending manual in-game testing.
+
+- [ ] Compare the centered F9 window with the F7 Creative menu. Check resize, game UI scale, and independent scrolling.
+- [ ] Verify heads and hoods remain visible in the grid, selected avatar, HUD preview, and roster. Check corner and divider proportions at several window sizes.
+- [ ] Verify native F9 Save/Close and Esc Close hints with keyboard and mouse. Check standard-player access, saved profiles, and party management.
+
+## 0.2.13
+
+Pending manual in-game testing.
+
+- [ ] Open F9 as a standard player and check all three columns simultaneously at 1920 × 1080. Repeat at smaller, larger, and ultrawide resolutions and with different game UI scales.
+- [ ] Verify independent scrolling, clipped hit targets, seven aligned avatar slots per row at 1080p, and nested categories. Compare frame and slot artwork with the supplied reference.
+- [ ] Change avatar, draft display name, and health bar color. Confirm the lower-right preview updates and retains outlined health values and the leader indicator where applicable.
+- [ ] Verify F9 Save / Close, Esc Close, HUD placement, loading-screen suppression, invitations, and offline member retention. Check saved and synced avatar IDs, including custom avatars and missing-image fallback.
+
+## 0.2.12
+
+Pending manual in-game testing.
+
+- [ ] Check the three-panel layout and the narrow-window navigation at different game UI scales. Expand nested categories, scroll each column, and check square alignment and clipped input.
+- [ ] Preview a profile outside and inside a party. Change the draft display name, avatar, and health color. Compare the rendered row with actual level, health, and leadership where available.
+- [ ] Verify F9 and Escape behavior, existing saved icons, and the missing portrait fallback on a clean package install.
+
+## 0.2.11
+
+Pending manual in-game testing.
+
+- [ ] Scroll F9 with multiple nested folders expanded. Check that the title and close button remain stationary, artwork and controls stay within the viewport, and clipped controls do not respond to clicks outside it.
+- [ ] Compare the health preview and the HUD at low, high, and zero health, with bright and dark custom colors. Check for continuous fill and centered white outlined numbers.
+- [ ] Check shrine and Flame Altar fast travel, joining, world loading, respawn, disconnect, and return to the main menu. Confirm all party UI hides during transitions and that the HUD returns with F9 closed.
+
+## 0.2.10
 
 - [ ] In F9, test the smallest usable window and narrow, wide, and high-DPI displays. Check controls, long unbroken names, the profile inputs, the avatar folder disclosure indicators, and scroll access to all sections.
 - [ ] Change Enshrouded's UI scale in game. Check F9, notifications, HUD, placement preview, and saved position. Change Kiln's match setting and verify the native F9 behavior.

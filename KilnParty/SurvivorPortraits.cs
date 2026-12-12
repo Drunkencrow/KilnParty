@@ -5,30 +5,51 @@ namespace KilnParty;
 
 internal sealed class SurvivorPortraits
 {
-    internal sealed record Entry(string Id, string Name, string? GameArt = null, string? Folder = null);
+    internal sealed record Entry(string Id, string Name, string? Folder = null, string? File = null);
 
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly Dictionary<string, UiImage?> _images = new(StringComparer.Ordinal);
-    private readonly string _directory;
+    private sealed record ArtworkEntry(string Id, string Name, string File);
+    private readonly string _assetDirectory;
+    private readonly string _chromeDirectory;
     private readonly Action<string> _report;
     internal CustomAvatars? Custom { get; set; }
 
     internal SurvivorPortraits(string modDirectory, Action<string> report)
     {
-        _directory = Path.Combine(modDirectory, "assets", "avatars", "survivors");
         _report = report;
-        string catalog = Path.Combine(_directory, "catalog.json");
+        _assetDirectory = Path.Combine(modDirectory, "assets", "party-art");
+        _chromeDirectory = Path.Combine(_assetDirectory, "GUI");
+        string catalog = Path.Combine(_assetDirectory, "avatar-catalog.json");
         if (!File.Exists(catalog))
             return;
 
         try
         {
-            var entries = JsonSerializer.Deserialize<Entry[]>(File.ReadAllText(catalog), JsonSerializerOptions.Web);
+            var entries = JsonSerializer.Deserialize<ArtworkEntry[]>(File.ReadAllText(catalog), JsonSerializerOptions.Web);
             foreach (var entry in entries ?? [])
             {
-                if (entry is not null && IsSurvivorId(entry.Id) && !string.IsNullOrWhiteSpace(entry.Name)
-                    && !entry.Name.Any(char.IsControl))
-                    _entries.TryAdd(entry.Id, entry);
+                if (entry is null || string.IsNullOrWhiteSpace(entry.Name) || entry.Name.Any(char.IsControl))
+                    continue;
+                if (string.IsNullOrWhiteSpace(entry.Id) || string.IsNullOrWhiteSpace(entry.File))
+                    continue;
+                string[] parts = entry.Id.Split('/');
+                if (parts is not ["survivor", _, _])
+                    continue;
+                string id = parts[2].Replace('_', '-'); // IDs already saved and sent by earlier releases.
+                string? category = parts[1] switch
+                {
+                    "assistants" => "Assistants",
+                    "craftspeople" => "Craftspeople",
+                    "villagers" => "Villagers",
+                    _ => null
+                };
+                if (category is null || !IsSurvivorId(id))
+                    continue;
+                string file = Path.Combine("Avatars", "Survivors", category, parts[2] + ".png");
+                if (entry.File.Equals("Assets/" + file.Replace(Path.DirectorySeparatorChar, '/'), StringComparison.OrdinalIgnoreCase)
+                    && File.Exists(Path.Combine(_assetDirectory, entry.File["Assets/".Length..])))
+                    _entries.TryAdd(id, new(id, entry.Name, Folder: category, File: entry.File["Assets/".Length..]));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -56,6 +77,18 @@ internal sealed class SurvivorPortraits
             folder.Entries.Add(entry);
         }
 
+        internal int Count => Entries.Count + Children.Values.Sum(child => child.Count);
+
+        internal Entry? Find(string id)
+        {
+            var entry = Entries.Find(candidate => candidate.Id == id);
+            if (entry is not null)
+                return entry;
+            foreach (var child in Children.Values)
+                if (child.Find(id) is { } result)
+                    return result;
+            return null;
+        }
         internal bool OpenSelection(string? portrait)
         {
             bool selected = Entries.Any(entry => entry.Id == portrait);
@@ -73,31 +106,45 @@ internal sealed class SurvivorPortraits
         return root;
     }
 
-    internal bool Contains(string? id) => id is not null
-        && (CustomAvatars.IsId(id) ? Custom?.Contains(id) == true : _entries.ContainsKey(id));
+    internal static readonly Entry[] Defaults =
+    [
+        new("icon-flame", "Flame"), new("icon-feather", "Feather"),
+        new("icon-pickaxe", "Pickaxe"), new("icon-anvil", "Anvil"),
+        new("icon-potion", "Potion"), new("icon-book", "Book"),
+        new("icon-tower", "Castle tower"), new("icon-tent", "Tent"),
+        new("icon-tree", "Tree"), new("icon-stag", "Stag"),
+        new("icon-wolf", "Wolf"), new("icon-crow", "Crow"),
+        new("icon-snake", "Snake"), new("icon-crystal", "Crystal")
+    ];
 
+    internal bool Contains(string? id) => id is not null
+        && (CustomAvatars.IsId(id) ? Custom?.Contains(id) == true : Defaults.Any(entry => entry.Id == id) || _entries.ContainsKey(id));
+
+    internal bool IsDefault(string? id) => Defaults.Any(entry => entry.Id == id);
+
+    internal Entry? Find(string? id) => id is null ? null : CustomAvatars.IsId(id)
+        ? Custom?.Folder.Find(id)
+        : Defaults.FirstOrDefault(entry => entry.Id == id) ?? _entries.GetValueOrDefault(id);
     internal static bool IsValidId(string? id) => CustomAvatars.IsId(id) || IsSurvivorId(id);
 
     private static bool IsSurvivorId(string? id) =>
         id is { Length: > 0 and <= 64 } && !id.StartsWith("custom-", StringComparison.Ordinal) &&
         id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
 
-    // Called from client rendering. Native art can become available after the first lookup.
     internal UiImage? Image(string? id)
     {
         if (id is not null && CustomAvatars.IsId(id))
             return Custom?.Image(id);
-        if (id is null || !_entries.TryGetValue(id, out var entry))
+        if (id is null)
             return null;
-
-#pragma warning disable KILNX033 // Optional native game art on the pinned runtime.
-        if (!string.IsNullOrWhiteSpace(entry.GameArt) && UiGameLook.ArtAt(entry.GameArt)?.Image is { } native)
-            return native;
-#pragma warning restore KILNX033
+        bool builtIn = Defaults.Any(entry => entry.Id == id);
+        if (!builtIn && !_entries.ContainsKey(id))
+            return null;
 
         if (!_images.TryGetValue(id, out var image))
         {
-            string path = Path.Combine(_directory, id + ".png");
+            string path = builtIn ? Path.Combine(_assetDirectory, "Avatars", "Default Icons", id[5..] + ".png")
+                : Path.Combine(_assetDirectory, _entries[id].File!);
             try
             {
                 if (File.Exists(path))
@@ -112,9 +159,23 @@ internal sealed class SurvivorPortraits
         return image;
     }
 
-    internal static (float Width, float Height) Fit(UiImage image, float size)
+    internal UiImage? Chrome(string name)
     {
-        float scale = size / Math.Max(1, Math.Max(image.Width, image.Height));
-        return (image.Width * scale, image.Height * scale);
+        string key = "chrome:" + name;
+        if (!_images.TryGetValue(key, out var image))
+        {
+            image = Ui.LoadImage(Path.Combine(_chromeDirectory, name + ".png"));
+            _images[key] = image;
+        }
+        return image;
+    }
+
+    internal static UiRect FitAvatar(float imageWidth, float imageHeight, float size)
+    {
+        float inset = size * .12f;
+        float top = size * .15f;
+        float scale = Math.Min((size - 2 * inset) / imageWidth, (size - top - inset) / imageHeight);
+        float width = imageWidth * scale;
+        return new UiRect((size - width) / 2, top, width, imageHeight * scale);
     }
 }

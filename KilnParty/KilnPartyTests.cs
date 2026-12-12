@@ -73,6 +73,92 @@ public sealed class KilnPartyTests
         Assert.True(roster.Find(3) is not null);
     }
 
+    public void Party_ui_hides_during_native_no_ui_and_resumes_during_play()
+    {
+        var gameplay = new GameScreen(GameUiState.Play, HudScreen.InGame, ScreenKind.InGame, 0, null, 0, 1);
+        Assert.True(PartyUiVisibility.AllowsUi(gameplay, ClientState.Remote));
+        Assert.True(!PartyUiVisibility.AllowsUi(gameplay with { Hud = HudScreen.NoUi }, ClientState.Remote));
+        Assert.True(!PartyUiVisibility.AllowsUi(gameplay with { State = GameUiState.Load }, ClientState.Hosting));
+        Assert.True(!PartyUiVisibility.AllowsUi(gameplay, ClientState.Menu));
+        Assert.True(!PartyUiVisibility.AllowsUi(GameScreen.None, ClientState.Remote));
+        Assert.True(PartyUiVisibility.AllowsUi(gameplay with { Kind = ScreenKind.Map }, ClientState.Hosting));
+        Assert.True(PartyUiVisibility.AllowsUi(gameplay, ClientState.Remote));
+    }
+
+    public void Centered_settings_keep_three_panels_and_safe_inventory_slots()
+    {
+        (float Width, float Height, float Scale)[] viewports =
+            [(1440, 820, 1), (1280, 720, .8f), (3840, 2160, 1.4f), (3440, 1440, 1.25f), (1024, 768, 1.5f)];
+        foreach (var (width, height, scale) in viewports)
+        {
+            var layout = PartySettingsLayout.Create(width, height, scale);
+            Assert.True(layout.Navigation.X >= 0
+                && layout.Navigation.X + layout.Navigation.Width < layout.Content.X
+                && layout.Content.X + layout.Content.Width < layout.Profile.X
+                && layout.Profile.X + layout.Profile.Width < width
+                && layout.Profile.Y + layout.Profile.Height < layout.FooterY
+                && layout.FooterY + 22 * layout.Scale < height
+                && layout.Profile.Height > 104 * layout.Scale);
+
+            float contentWidth = layout.Content.Width - 64 * layout.Scale;
+            float gap = 10 * layout.Scale;
+            var (columns, size) = PartySettingsLayout.AvatarGrid(contentWidth, gap, layout.Scale);
+            Assert.True(columns is >= 1 and <= 7 && size > 0 && columns * size + (columns - 1) * gap <= contentWidth);
+            if (width == 1440)
+                Assert.True(columns == 7);
+        }
+    }
+
+    public void Avatar_fit_preserves_full_image_and_top_padding()
+    {
+        (float Width, float Height)[] images = [(128, 128), (64, 128), (128, 64)];
+        foreach (var (width, height) in images)
+        {
+            var bounds = SurvivorPortraits.FitAvatar(width, height, 100);
+            Assert.True(Math.Abs(bounds.Y - 15) < .01f && bounds.X >= 11.99f && bounds.X + bounds.Width <= 88.01f
+                && bounds.Y + bounds.Height <= 88.01f && bounds.Width / bounds.Height == width / height);
+        }
+    }
+
+    public void Supplied_avatar_catalog_retains_legacy_ids_and_folders(string modDirectory)
+    {
+        var portraits = new SurvivorPortraits(modDirectory, message => throw new InvalidDataException(message));
+        var folders = portraits.CreateFolders();
+        Assert.True(folders.Count == 28);
+        Assert.True(folders.Children["Assistants"].Count == 7 && folders.Children["Craftspeople"].Count == 11
+            && folders.Children["Villagers"].Count == 10);
+        Assert.True(folders.OpenSelection("hunter-assistant") && folders.Children["Assistants"].Open
+            && !folders.Children["Craftspeople"].Open);
+        Assert.True(portraits.Find("lunar-new-year-trader")?.Folder == "Craftspeople"
+            && portraits.Find("ramone-jones")?.Folder == "Villagers");
+        Assert.True(SurvivorPortraits.Defaults.Length == 14 && portraits.IsDefault("icon-crow"));
+        Assert.True(!portraits.Contains("missing-avatar"));
+    }
+
+    public void Custom_F9_art_stays_inside_the_scrolling_content_viewport()
+    {
+        var cursor = new UiCursor(8, -72, 108, 228, 180, 460, 100, 300, 200, 250, 16, 20, 80, 210);
+        var clip = PartyContentClip.FromChild(cursor);
+        Assert.True(clip.Contains(108, 308, 288, 330));
+        Assert.True(!clip.Contains(108, 299, 288, 330));
+        Assert.True(!clip.Contains(108, 530, 288, 549));
+        Assert.True(!clip.Contains(108, 308, 301, 330));
+    }
+
+    public void Health_bar_fill_and_white_value_are_drawn_without_a_backplate()
+    {
+        var bars = new List<(float Right, Color Color)>();
+        var labels = new List<(string Value, Color Color)>();
+        var colors = new HealthBarSettings.BarColors(new(255, 200, 10), new(12, 13, 14));
+        PartyHealthBar.Draw(25, 100, 0, 0, 200, 15, 1, colors,
+            (_, _, right, _, color) => bars.Add((right, color)),
+            (message, font) => (message.Length * 6, font),
+            (_, _, value, color, _) => labels.Add((value, color)));
+        Assert.True(bars.Count == 2 && bars[0].Equals((200f, colors.Missing)) && bars[1].Equals((50f, colors.Fill)));
+        Assert.True(labels.Count == 5 && labels[^1].Value == "25 / 100"
+            && labels[^1].Color.Equals(new Color(255, 255, 255)));
+    }
+
     // These use temporary client files and run only in the offline harness.
     public void Custom_avatars_match_bytes_across_names_and_folders()
     {

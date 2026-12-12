@@ -2,7 +2,32 @@
 
 ## Unreleased
 
-### 0.2.10
+## 0.2.14
+
+- Return F9 to a centered, resizable window with separate navigation, section controls, profile, and live HUD preview.
+- Fit the entire avatar image with top padding and a common anchor for slots and previews.
+- Preserve ornament proportions in panel frames, folder and slot artwork, and dividers. Use native F9 and Esc keycap hints.
+
+### 0.2.13
+
+- Replace the F9 popup with a full-screen layout with fixed navigation, independently scrolling section and profile content, and a versioned heading and shortcut footer.
+- Use the supplied GUI frames, buttons, dividers, folders, and slot artwork. Show up to seven inventory slots per row and bundle 14 default icons and 28 Survivor portraits in their supplied categories.
+- Keep the selected avatar details and live player HUD preview in the right panel. Retain saved avatar IDs and local custom avatar support.
+
+### 0.2.12
+
+- Redesign F9 with charcoal and muted gold panels for avatar categories, inventory-style slots, and independently scrolling settings.
+- Add 14 original parchment-gold silhouettes and reusable folder, disclosure, and selection-corner textures. Retain legacy shape IDs.
+- Anchor a live HUD row preview under the settings, using the draft display name, current avatar and health color, and available player vitals.
+- Exclude unverified Survivor PNGs from the ZIP while preserving the local catalog and portrait files.
+
+### 0.2.11
+
+- Put the F9 content in a single clipped scrolling region below the stationary window title. Keep custom art inside the visible viewport.
+- Draw every health bar and preview with a continuous fill and centered white values with a dark text outline.
+- Hide party UI when Kiln reports the native no-UI state, which its screen-kind summary counts as in-game. Resume the HUD without reopening F9.
+
+## 0.2.10
 
 - Match Enshrouded’s UI scale in the F9 manager and pixel-drawn overlays, and improve text containment across the layout.
 - Add local health bar color presets, a custom hex color, a live preview, and a reset to the original red.

@@ -30,7 +30,7 @@ internal sealed class HealthBarSettings
         _input = _preference.Custom;
     }
 
-    internal readonly record struct BarColors(Color Fill, Color Missing, bool Default);
+    internal readonly record struct BarColors(Color Fill, Color Missing);
 
     internal BarColors Colors
     {
@@ -45,7 +45,7 @@ internal sealed class HealthBarSettings
             Color missing = preference.Choice == 0 ? new(62, 35, 35)
                 : Light(red) * .2126 + Light(green) * .7152 + Light(blue) * .0722 > .18
                     ? new(10, 11, 13) : new(239, 240, 245);
-            return new(new(red, green, blue), missing, preference.Choice == 0);
+            return new(new(red, green, blue), missing);
         }
     }
 
@@ -55,7 +55,7 @@ internal sealed class HealthBarSettings
         return value <= .04045 ? value / 12.92 : Math.Pow((value + .055) / 1.055, 2.4);
     }
 
-    internal void Draw(UiDraw ui)
+    internal void Draw(UiDraw ui, PartyContentClip clip)
     {
         ui.TextWrapped("Health Bar Color");
         int choice = _preference.Choice;
@@ -79,20 +79,16 @@ internal sealed class HealthBarSettings
         float height = Math.Max(cursor.LineHeight, 15 * ui.Scale) + 4 * ui.Scale;
         if (width > 0)
         {
-            var colors = Colors;
+            ui.Space(width, height);
             float left = cursor.ScreenX;
             float top = cursor.ScreenY;
-            float right = left + width;
-            ui.DrawRect(UiLayer.Window, left, top, right, top + height, colors.Missing);
-            ui.DrawRect(UiLayer.Window, left, top, left + width * .65f, top + height, colors.Fill);
-            string label = PartyText.Fit("65 / 100", width, text => ui.MeasureText(text).Width);
-            var size = ui.MeasureText(label);
-            float x = left + (width - size.Width) / 2;
-            if (!colors.Default && label.Length > 0)
-                ui.DrawRect(UiLayer.Window, Math.Max(left, x - 3 * ui.Scale), top,
-                    Math.Min(right, x + size.Width + 3 * ui.Scale), top + height, new(10, 11, 13, 230));
-            ui.DrawText(UiLayer.Window, x, top + (height - size.Height) / 2, label, new(255, 255, 255));
-            ui.Space(width, height);
+            if (clip.Contains(left, top, left + width, top + height))
+            {
+                PartyHealthBar.Draw(65, 100, left, top, left + width, top + height, ui.Scale, Colors,
+                    (x0, y0, x1, y1, color) => ui.DrawRect(UiLayer.Window, x0, y0, x1, y1, color),
+                    ui.MeasureText,
+                    (x, y, value, color, font) => ui.DrawText(UiLayer.Window, x, y, value, color, font));
+            }
         }
         if (KilnPartyMod.SettingsButton(ui, "Reset to Default##health-bar"))
         {

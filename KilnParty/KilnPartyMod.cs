@@ -15,7 +15,8 @@ public sealed record PartyInviteNotice(string Inviter, string Party);
 public sealed record PartyManagement(string? Name, bool CanLead, PartyPerson[] Members,
     PartyPerson[] Available, PartyInvitation[] Invitations, string YourLabel, string? Result = null, bool Open = false,
     PartyIcon PersonalIcon = PartyIcon.None,
-    string PersonalName = "", string? PersonalPortrait = null);
+    string PersonalName = "", string? PersonalPortrait = null, string? SteamName = null, int? Level = null,
+    int? Health = null, int? HealthMax = null);
 
 public sealed class KilnPartyMod : Mod
 {
@@ -33,7 +34,7 @@ public sealed class KilnPartyMod : Mod
     private long _nextUpdate;
     private uint _viewSession;
     private PartyPlacement? _placement;
-    private UiWindow? _window;
+    private UiScreen? _screen;
     private PartyManagement? _management;
     private readonly Dictionary<ulong, int> _tokens = new();
     private readonly Dictionary<(NetPeer Peer, bool View), long> _requestTime = new();
@@ -52,6 +53,10 @@ public sealed class KilnPartyMod : Mod
     private SurvivorPortraits _portraits = null!;
     private SurvivorPortraits.AvatarFolder _survivorFolder = null!;
     private bool _defaultFolderOpen;
+    private enum SettingsSection { Placement, Profile, Accessibility, Party, Picture }
+    private SettingsSection _section = SettingsSection.Picture;
+    private static readonly string[] SectionNames =
+        ["UI Placement", "Your Profile", "Accessibility", "Party Controls", "Personal Picture"];
     private bool _openSelectedAvatarFolder = true;
     private HealthBarSettings? _healthBars;
     private string? _customFolderError;
@@ -85,8 +90,12 @@ public sealed class KilnPartyMod : Mod
             if (Ui.Available)
             {
                 _placement = new PartyPlacement(Context.DataDirectory, _portraits);
-                _window = Ui.Window("KilnParty", DrawSettings,
-                    new UiWindowOptions { StartOpen = false, Interactive = true, Style = UiStyle.Game, Width = 570, Height = 650 });
+                _screen = Ui.Screen(UiText.Of(("en", "KilnParty")), DrawSettings,
+                    new UiScreenOptions
+                    {
+                        Width = PartySettingsLayout.WindowWidth, Height = PartySettingsLayout.WindowHeight,
+                        Resizable = true, TitleBar = false, CloseOnEscape = true, Style = UiStyle.Game
+                    });
                 KeyBindings.Register("kiln-party.gui", "F9", ToggleManagement, "Open party management", "KilnParty");
                 Ui.Screens.Changed += OnScreenChanged;
             }
@@ -97,9 +106,9 @@ public sealed class KilnPartyMod : Mod
     {
         if (Client.IsClient)
             Client.Tick -= ClearDisconnectedView;
-        if (_window is not null)
+        if (_screen is not null)
             Ui.Screens.Changed -= OnScreenChanged;
-        _window?.Dispose();
+        _screen?.Dispose();
         _placement?.Dispose();
         _portraits?.Custom?.Dispose();
         _channel?.Dispose();
@@ -199,9 +208,12 @@ public sealed class KilnPartyMod : Mod
             .Select(i => new PartyInvitation(Person(i.Recipient == viewer ? i.Sender : i.Recipient), i.Recipient == viewer))
             .ToArray();
         var profile = _profiles.GetValueOrDefault(viewer, DefaultProfile);
+        var local = online.FirstOrDefault(p => p.AccountId == viewer);
+        var vitals = local?.Snapshot();
         return new PartyManagement(party?.Name, party?.Leader == viewer, members, available, invitations,
             DisplayName(viewer, online.FirstOrDefault(p => p.AccountId == viewer)),
-            PersonalIcon: profile.Icon, PersonalName: profile.Name, PersonalPortrait: profile.Portrait);
+            PersonalIcon: profile.Icon, PersonalName: profile.Name, PersonalPortrait: profile.Portrait,
+            SteamName: PlatformName(viewer, local), Level: vitals?.Level, Health: vitals?.Health, HealthMax: vitals?.HealthMax);
     }
 
     private int Token(ulong id)
@@ -394,14 +406,15 @@ public sealed class KilnPartyMod : Mod
 
     private void ClearDisconnectedView(in TickInfo tick)
     {
-        var screen = Ui.Available ? Ui.Screens.Current.Kind : ScreenKind.None;
-        if (screen == ScreenKind.Loading)
+        var screen = Ui.Available ? Ui.Screens.Current : GameScreen.None;
+        if (screen is { State: GameUiState.Load } or { Kind: ScreenKind.Loading }
+            or { State: GameUiState.Play, Hud: HudScreen.NoUi })
             return;
 
         if (!Network.ServerHasKiln)
         {
             // A temporary network gap in the same world can be followed by roster deltas.
-            if (screen is ScreenKind.MainMenu or ScreenKind.Title
+            if (screen.Kind is ScreenKind.MainMenu or ScreenKind.Title
                 || Volatile.Read(ref _viewSession) != Client.ClientWorldSession)
                 Volatile.Write(ref _view, null);
             Volatile.Write(ref _management, null);
@@ -419,7 +432,7 @@ public sealed class KilnPartyMod : Mod
                 Portrait: profile.Portrait));
         }
 
-        if (_window?.Open == true && now >= _nextRefresh)
+        if (_screen?.IsOpen == true && now >= _nextRefresh)
         {
             _nextRefresh = now + 1000;
             _channel?.SendToServer(new PartyRequest("view"));
@@ -438,26 +451,194 @@ public sealed class KilnPartyMod : Mod
 
     private void DrawSettings(UiDraw ui)
     {
-        if (_window is null || HidePartyUi(Ui.Screens.Current.Kind))
+        if (_screen is not { } screen || !PartyUiVisibility.AllowsUi(Ui.Screens.Current, Client.State))
             return;
-        ui.TextWrapped($"KilnParty {Context.Info.Version}");
-        _placement?.Controls(ui, _window);
-        DrawSection(ui, "Your profile");
+
+        var origin = ui.Cursor;
+        var layout = PartySettingsLayout.Create(origin.AvailWidth, origin.AvailHeight, ui.Scale);
+        if (layout.Scale <= 0)
+            return;
+
+        float scale = layout.Scale;
+        using var text = ui.PushColor(UiColorSlot.Text, new(235, 221, 194));
+        using var panel = ui.PushColor(UiColorSlot.ChildBg, new(0, 0, 0, 0));
+        using var button = ui.PushColor(UiColorSlot.Button, new(69, 54, 43));
+        using var hovered = ui.PushColor(UiColorSlot.ButtonHovered, new(93, 73, 51));
+        using var active = ui.PushColor(UiColorSlot.ButtonActive, new(114, 85, 52));
+        using var border = ui.PushColor(UiColorSlot.Border, new(136, 105, 67));
+        using var track = ui.PushColor(UiColorSlot.ScrollbarBg, new(36, 30, 28));
+        using var thumb = ui.PushColor(UiColorSlot.ScrollbarGrab, new(127, 104, 74));
+        using var font = ui.FontSize(20 * scale / ui.Scale);
+        using var padding = ui.PushVar(UiStyleVar.WindowPadding, 14 * scale, 12 * scale);
+        using var spacing = ui.PushVar(UiStyleVar.ItemSpacing, 10 * scale, 8 * scale);
+
+        ui.DrawRect(UiLayer.Window, origin.WindowX, origin.WindowY,
+            origin.WindowX + origin.WindowWidth, origin.WindowY + origin.WindowHeight, new(58, 50, 46, 245));
+        DrawTitle();
+        Frame(layout.Navigation, "panel_large", new Color(178, 157, 138));
+        Frame(layout.Content, "panel_large", new Color(208, 186, 161));
+        Frame(layout.Profile, "panel_large", null);
+
+        Place(layout.Navigation);
+        DrawPanel(ui, "party-navigation", layout.Navigation.Width, layout.Navigation.Height, clip =>
+        {
+            for (int index = 0; index < SectionNames.Length; index++)
+            {
+                var section = (SettingsSection)index;
+                if (ArtButton(ui, clip, SectionNames[index], $"section-{index}",
+                    _section == section ? "button_selected" : "button_normal", ui.Cursor.AvailWidth, 48 * scale, scale))
+                    _section = section;
+            }
+        });
+
+        Place(layout.Content);
+        DrawPanel(ui, "party-content-" + _section, layout.Content.Width, layout.Content.Height, clip =>
+        {
+            using (ui.FontSize(29 * scale / ui.Scale))
+                ui.TextWrapped(SectionNames[(int)_section]);
+            Divider();
+            switch (_section)
+            {
+                case SettingsSection.Placement: _placement?.Controls(ui, screen); break;
+                case SettingsSection.Profile: DrawProfile(ui, clip, scale); break;
+                case SettingsSection.Accessibility: _healthBars?.Draw(ui, clip); break;
+                case SettingsSection.Party: DrawPartyControls(ui, clip); break;
+                case SettingsSection.Picture: DrawAvatarBrowser(ui, clip, scale); break;
+            }
+        });
+
+        var profile = layout.Profile;
+        Place(new UiRect(profile.X + 8 * scale, profile.Y + 8 * scale,
+            profile.Width - 16 * scale, profile.Height - 104 * scale));
+        DrawPanel(ui, "party-profile-scroll", profile.Width - 16 * scale, profile.Height - 104 * scale, clip =>
+        {
+            ui.TextWrapped($"KilnParty v{Context.Info.Version}");
+            Divider();
+            if (_section != SettingsSection.Profile)
+            {
+                ui.TextWrapped("Your Profile");
+                DrawProfile(ui, clip, scale);
+                Divider();
+            }
+            DrawSelectedAvatar(ui, clip, scale);
+        });
+
+        Place(new UiRect(profile.X + 8 * scale, profile.Y + profile.Height - 94 * scale,
+            profile.Width - 16 * scale, 88 * scale));
+        DrawPanel(ui, "party-preview", profile.Width - 16 * scale, 88 * scale,
+            clip => DrawLivePreview(ui, clip, scale));
+
+        DrawActionHints(ui, screen, origin, layout);
+        void Place(UiRect rect) => ui.SetCursor(origin.X + rect.X, origin.Y + rect.Y);
+        void Frame(UiRect rect, string asset, Color? tint) =>
+            DrawChrome(ui, asset, origin.ScreenX + rect.X, origin.ScreenY + rect.Y,
+                rect.Width, rect.Height, scale, tint);
+        void DrawTitle()
+        {
+            ui.DrawText(UiLayer.Window, origin.ScreenX + layout.Navigation.X, origin.ScreenY + layout.TitleY,
+                $"KilnParty v{Context.Info.Version}", ui.Palette.Text, Math.Min(38 * scale, layout.DividerY - layout.TitleY));
+            DrawChrome(ui, "divider", origin.ScreenX + layout.Navigation.X, origin.ScreenY + layout.DividerY,
+                layout.Profile.X + layout.Profile.Width - layout.Navigation.X, 16 * scale, scale);
+        }
+        void Divider()
+        {
+            var cursor = ui.Cursor;
+            DrawChrome(ui, "divider_ornate", cursor.ScreenX, cursor.ScreenY, cursor.AvailWidth, 12 * scale, scale);
+            ui.Space(1, 12 * scale);
+        }
+    }
+#pragma warning disable KILNX033 // The pinned game-look widgets draw the native keycaps and actions.
+    private static readonly UiHint[] SettingsHints =
+        [new(UiHintAction.Confirm, "Save/Close", "F9"), new(UiHintAction.Back, "Close", "Esc")];
+
+    private void DrawActionHints(UiDraw ui, UiScreen screen, UiCursor origin, PartySettingsLayout layout)
+    {
+        float right = layout.Profile.X + layout.Profile.Width;
+        float width = right - layout.Navigation.X;
+        float height = 36 * layout.Scale;
+        ui.SetCursor(origin.X + layout.Navigation.X, origin.Y + layout.FooterY);
+        ui.PlaceNextWidget(origin.ScreenX + layout.Navigation.X, origin.ScreenY + layout.FooterY,
+            origin.ScreenX + layout.Navigation.X + width, origin.ScreenY + layout.FooterY + height);
+        int action = ui.HintBar(SettingsHints);
+        if (action == 0)
+            SavePersonalProfile(_personalProfile.Icon, _displayNameInput, _personalProfile.Portrait);
+        if (action is 0 or 1)
+            screen.Close();
+    }
+#pragma warning restore KILNX033
+
+    private static void DrawPanel(UiDraw ui, string id, float width, float height, Action<PartyContentClip> draw)
+    {
+        bool visible = ui.BeginChild(id, width, height, UiChildFlags.Padding);
+        try
+        {
+            if (visible)
+                draw(PartyContentClip.FromChild(ui.Cursor));
+        }
+        finally
+        {
+            ui.EndChild();
+        }
+    }
+
+    private void DrawLivePreview(UiDraw ui, PartyContentClip clip, float scale)
+    {
+
+        if (_healthBars is null)
+            return;
+        var state = Volatile.Read(ref _management);
+        var player = Players.Available ? Players.Find(Client.LocalPlayer) : null;
+        var vitals = player?.Snapshot();
+        string name = _displayNameInput.Trim();
+        if (name.Length == 0)
+            name = state?.SteamName ?? player?.Name ?? state?.YourLabel ?? "You";
+
+        var row = new PartyRow(0, name, vitals?.Level ?? state?.Level ?? 12, vitals?.Health ?? state?.Health ?? 212,
+            vitals?.HealthMax ?? state?.HealthMax ?? 250, state?.CanLead ?? (player is null), true,
+            _personalProfile.Icon, _personalProfile.Portrait);
+        var cursor = ui.Cursor;
+        float width = Math.Min(cursor.AvailWidth, 300 * scale);
+        scale = Math.Min(scale, width / 236);
+        float height = 44 * scale;
+        if (width <= 0)
+            return;
+        float x = cursor.ScreenX + cursor.AvailWidth - width;
+        float y = Math.Max(cursor.ScreenY, clip.Bottom - height - 2 * scale);
+        if (!clip.Contains(x, y, x + width, y + height))
+            return;
+        PartyHud.DrawRow(row, x, y, width, scale, _portraits, _healthBars.Colors,
+            (x0, y0, x1, y1, color, radius) => ui.DrawRect(UiLayer.Window, x0, y0, x1, y1, color, rounding: radius),
+            (image, x0, y0, x1, y1, tint) =>
+            {
+#pragma warning disable KILNX033 // Use Kiln's clipped window-layer image primitive.
+                ui.NineSliceImage(image, x0, y0, x1, y1, new UiNineSliceOptions { Stretch = true }, tint, UiLayer.Window);
+#pragma warning restore KILNX033
+            },
+            ui.MeasureText, (x, y, value, color, font) => ui.DrawText(UiLayer.Window, x, y, value, color, font));
+    }
+
+    private void DrawProfile(UiDraw ui, PartyContentClip clip, float scale)
+    {
         ui.TextWrapped("Display name");
         ui.NextItemWidth(-1);
         ui.InputText("##display-name", ref _displayNameInput, 120);
-        bool nameButtonsFit = ButtonsFit(ui, "Save display name", "Use Steam name");
-        if (SettingsButton(ui, "Save display name"))
+        float gap = 10 * scale;
+        float available = ui.Cursor.AvailWidth;
+        bool sideBySide = ui.MeasureText("Save display name").Width + ui.MeasureText("Use Steam name").Width
+            + 6 * gap <= available;
+        float buttonWidth = sideBySide ? (available - gap) / 2 : available;
+        if (ArtButton(ui, clip, "Save display name", "save-display-name", "button_small", buttonWidth, 42 * scale, scale))
             SavePersonalProfile(_personalProfile.Icon, _displayNameInput, _personalProfile.Portrait);
-        if (nameButtonsFit)
-            ui.SameLine(spacing: MathF.Ceiling(8 * ui.Scale));
-        if (SettingsButton(ui, "Use Steam name"))
+        if (sideBySide)
+            ui.SameLine(spacing: gap);
+        if (ArtButton(ui, clip, "Use Steam name", "use-steam-name", "button_small", buttonWidth, 42 * scale, scale))
+        {
             SavePersonalProfile(_personalProfile.Icon, "", _personalProfile.Portrait);
-        ui.TextWrapped("Personal picture");
-        DrawAvatarFolders(ui);
-        DrawSection(ui, "Accessibility");
-        _healthBars?.Draw(ui);
-
+            _displayNameInput = _personalProfile.Name;
+        }
+    }
+    private void DrawPartyControls(UiDraw ui, PartyContentClip clip)
+    {
         var state = Volatile.Read(ref _management);
         if (state is null)
         {
@@ -484,7 +665,7 @@ public sealed class KilnPartyMod : Mod
         }
 
         ui.TextWrapped($"Your display name: {state.YourLabel}");
-        DrawSection(ui, "Party Controls");
+
         if (state.Name is null)
         {
             ui.TextWrapped("Party name");
@@ -508,7 +689,7 @@ public sealed class KilnPartyMod : Mod
             ui.TextWrapped(state.Name);
         foreach (var member in state.Members)
         {
-            DrawPerson(ui, member);
+            DrawPerson(ui, clip, member);
             if (state.CanLead && !member.IsYou)
             {
                 bool actionsFit = ButtonsFit(ui, "Remove", "Transfer leadership");
@@ -532,7 +713,7 @@ public sealed class KilnPartyMod : Mod
         }
         foreach (var person in state.Available.Where(p => p.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)))
         {
-            DrawPerson(ui, person);
+            DrawPerson(ui, clip, person);
             if (SettingsButton(ui, $"Invite##{person.Token}"))
                 Send(new PartyRequest("invite", person.Token));
         }
@@ -541,7 +722,7 @@ public sealed class KilnPartyMod : Mod
         foreach (var invitation in state.Invitations)
         {
             var person = invitation.Other;
-            DrawPerson(ui, person, invitation.Incoming ? "From " : "Pending for ");
+            DrawPerson(ui, clip, person, invitation.Incoming ? "From " : "Pending for ");
             if (invitation.Incoming)
             {
                 bool inviteButtonsFit = ButtonsFit(ui, "Accept", "Decline");
@@ -591,171 +772,236 @@ public sealed class KilnPartyMod : Mod
         return ui.Button(string.Join("\n", lines) + "###" + label, ui.Cursor.AvailWidth);
     }
 
-    private void DrawAvatarFolders(UiDraw ui)
+    private void DrawAvatarBrowser(UiDraw ui, PartyContentClip clip, float scale)
     {
         var custom = _portraits.Custom;
         if (_openSelectedAvatarFolder)
         {
-            bool survivorSelected = _survivorFolder.OpenSelection(_personalProfile.Portrait);
-            bool customSelected = custom?.Folder.OpenSelection(_personalProfile.Portrait) == true;
+            string? selected = _personalProfile.Portrait;
+            bool survivorSelected = _survivorFolder.OpenSelection(selected);
+            bool customSelected = custom?.Folder.OpenSelection(selected) == true;
             _defaultFolderOpen = !survivorSelected && !customSelected;
+            if (selected is null || _portraits.IsDefault(selected))
+            {
+                _survivorFolder.Open = true;
+                if (_survivorFolder.Children.TryGetValue("Assistants", out var assistants))
+                    assistants.Open = true;
+            }
             _openSelectedAvatarFolder = false;
         }
 
-        float gap = MathF.Ceiling(8 * ui.Scale);
-        float height = Math.Max(5 * ui.Cursor.LineHeight, Math.Min(ui.Cursor.AvailHeight, 235 * ui.Scale));
-        float contentWidth = Math.Max(0, ui.Cursor.AvailWidth - 18 * ui.Scale);
-        bool visible = ui.BeginChild("personal-picture-folders", height: height);
-        try
+        ui.TextWrapped("Choose an avatar for your party profile and HUD.");
+        float left = ui.Cursor.X;
+        float width = Math.Max(0, Math.Min(ui.Cursor.AvailWidth, clip.Right - clip.Left));
+        float gap = 10 * scale;
+        _defaultFolderOpen = DrawFolderHeader(ui, clip, $"Default Icons ({SurvivorPortraits.Defaults.Length})",
+            "default", _defaultFolderOpen, width, scale);
+        if (_defaultFolderOpen)
+            DrawAvatarGrid(ui, clip, SurvivorPortraits.Defaults, left, width, gap, scale);
+
+        DrawFolder(_survivorFolder, "survivors", 0);
+        if (custom is not null)
+            DrawFolder(custom.Folder, "custom", 0);
+
+        void DrawFolder(SurvivorPortraits.AvatarFolder folder, string key, int depth)
         {
-            if (!visible)
+            float indent = Math.Min(depth * 18 * scale, width / 8);
+            ui.SetCursor(left + indent, ui.Cursor.Y);
+            folder.Open = DrawFolderHeader(ui, clip, $"{folder.Name} ({folder.Count})",
+                key, folder.Open, width - indent, scale);
+            if (!folder.Open)
                 return;
 
-            float left = ui.Cursor.X;
-            contentWidth = Math.Min(contentWidth, ui.Cursor.AvailWidth);
-            _defaultFolderOpen = DrawFolderHeader(ui, "Default Icons", "default", _defaultFolderOpen, contentWidth);
-            if (_defaultFolderOpen)
-                DrawAvatarGrid(ui, PartyIcons.Choices.Select(icon =>
-                    (icon, (string?)null, icon == PartyIcon.None ? "Default silhouette" : icon.ToString())),
-                    left, contentWidth, gap);
-
-            if (_survivorFolder.Entries.Count > 0 || _survivorFolder.Children.Count > 0)
-                DrawFolder(_survivorFolder, "survivors", 0);
-
-            if (custom is not null)
-                DrawFolder(custom.Folder, "custom", 0);
-
-            void DrawFolder(SurvivorPortraits.AvatarFolder folder, string key, int depth)
+            if (key == "custom" && custom is not null)
             {
-                float indent = Math.Min(depth * 2 * gap, contentWidth / 4);
-                ui.SetCursor(left + indent, ui.Cursor.Y);
-                folder.Open = DrawFolderHeader(ui, folder.Name, key, folder.Open, contentWidth - indent);
-                if (!folder.Open)
-                    return;
-
-                if (key == "custom" && custom is not null)
+                ui.TextWrapped("Custom avatars stay on this computer. Party members who have the same image can see it.");
+                if (SettingsButton(ui, "Open Custom Avatar Folder"))
+                    _customFolderError = custom.OpenDirectory();
+                if (SettingsButton(ui, "Refresh Custom Avatars"))
                 {
-                    ui.TextWrapped("Custom avatars are stored locally. Other players must have the same image in their Custom Avatars folder to see your selected avatar. Otherwise, the default icon will be displayed.");
-                    if (SettingsButton(ui, "Open Custom Avatar Folder"))
-                        _customFolderError = custom.OpenDirectory();
-                    if (SettingsButton(ui, "Refresh Custom Avatars"))
-                    {
-                        _customFolderError = null;
-                        _ = custom.Refresh();
-                    }
-                    if ((_customFolderError ?? custom.Status) is { } status)
-                        ui.TextWrapped(status);
+                    _customFolderError = null;
+                    _ = custom.Refresh();
                 }
-                DrawAvatarGrid(ui, folder.Entries.Select(entry => (PartyIcon.None, (string?)entry.Id, entry.Name)),
-                    left, contentWidth, gap);
-                foreach (var child in folder.Children.Values)
-                    DrawFolder(child, key + "/" + child.Name, depth + 1);
+                if ((_customFolderError ?? custom.Status) is { } status)
+                    ui.TextWrapped(status);
             }
-        }
-        finally
-        {
-            ui.EndChild();
+            DrawAvatarGrid(ui, clip, folder.Entries, left + indent, width - indent, gap, scale);
+            foreach (var child in folder.Children.Values)
+                DrawFolder(child, key + "/" + child.Name, depth + 1);
         }
     }
 
-    private static bool DrawFolderHeader(UiDraw ui, string title, string key, bool open, float width)
+    private bool DrawFolderHeader(UiDraw ui, PartyContentClip clip, string title, string key, bool open,
+        float width, float scale)
     {
-        float lineHeight = ui.Cursor.LineHeight;
-        float gap = 8 * ui.Scale;
-        float textOffset = 2 * lineHeight + 2 * gap;
-        var lines = PartyText.Wrap(title, width - textOffset - gap, text => ui.MeasureText(text).Width).ToArray();
         string id = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(key));
-        if (width <= 0)
-            return open;
-        if (ui.Button($"##avatar-folder-{id}", width, Math.Max(1, lines.Length) * lineHeight + gap))
-            open = !open;
-        var bounds = ui.LastItem;
-        ui.Tooltip(title + (open ? " (expanded)" : " (collapsed)"));
-        if (!bounds.Visible)
-            return open;
-
-        float x = bounds.MinX + gap;
-        float y = (bounds.MinY + bounds.MaxY - lineHeight) / 2;
-        var color = open ? ui.Palette.Accent : ui.Palette.Text;
-        ui.DrawRect(UiLayer.Window, x, y + lineHeight * .3f,
-            x + lineHeight, y + lineHeight * .85f, color, rounding: 2 * ui.Scale);
-        ui.DrawRect(UiLayer.Window, x, y + lineHeight * .19f,
-            x + lineHeight * .43f, y + lineHeight * .42f, color, rounding: 2 * ui.Scale);
-        string indicator = open ? "−" : "+";
-        ui.DrawText(UiLayer.Window, x + lineHeight + gap / 2, y, indicator, color);
-        for (int row = 0; row < lines.Length; row++)
-            ui.DrawText(UiLayer.Window, bounds.MinX + textOffset, bounds.MinY + gap / 2 + row * lineHeight,
-                lines[row], ui.Palette.Text);
-        return open;
+        return ArtButton(ui, clip, title, $"folder-{id}", open ? "folder_expanded" : "folder_collapsed",
+            width, 43 * scale, scale, Math.Min(104 * scale, width * .26f)) ? !open : open;
     }
 
-    private void DrawAvatarGrid(UiDraw ui, IEnumerable<(PartyIcon Icon, string? Portrait, string Title)> choices,
-        float left, float contentWidth, float gap)
+    private void DrawAvatarGrid(UiDraw ui, PartyContentClip clip, IEnumerable<SurvivorPortraits.Entry> choices,
+        float left, float contentWidth, float gap, float scale)
     {
-        float scale = ui.Scale;
-        float width = Math.Min(MathF.Ceiling(108 * scale), MathF.Floor(contentWidth));
-        if (width <= 0)
+        var (columns, size) = PartySettingsLayout.AvatarGrid(contentWidth, gap, scale);
+        if (size <= 0)
             return;
 
-        float artSize = 36 * scale;
-        float lineHeight = ui.Cursor.LineHeight;
-        float height = MathF.Ceiling(artSize + 3 * gap + 2 * lineHeight);
-        int columns = Math.Max(1, (int)((contentWidth + gap) / (width + gap)));
         using var spacing = ui.PushVar(UiStyleVar.ItemSpacing, gap, gap);
         int index = 0;
-        foreach (var (icon, portrait, title) in choices)
+        foreach (var entry in choices)
         {
             if (index++ % columns == 0)
                 ui.SetCursor(left, ui.Cursor.Y);
             else
                 ui.SameLine(spacing: gap);
 
-            bool saved = portrait is not null
-                ? _personalProfile.Portrait == portrait
-                : _personalProfile.Portrait is null && _personalProfile.Icon == icon;
-            if (ui.Button($"##avatar-{portrait ?? icon.ToString()}", width, height) && !saved)
-            {
-                SavePersonalProfile(icon, _personalProfile.Name, portrait);
-                saved = _personalProfile.Icon == icon && _personalProfile.Portrait == portrait;
-            }
+            bool selected = _personalProfile.Portrait == entry.Id;
+            if (ArtButton(ui, clip, "", $"avatar-{entry.Id}", selected ? "slot_selected" : "slot_normal", size, size, scale)
+                && !selected)
+                SavePersonalProfile(PartyIcon.None, _personalProfile.Name, entry.Id);
 
-            bool selected = saved || (portrait is null && icon == PartyIcon.None
-                && _personalProfile.Portrait is not null && !_portraits.Contains(_personalProfile.Portrait));
             var bounds = ui.LastItem;
-            ui.Tooltip(selected ? $"{title} (selected)" : title);
-            if (!bounds.Visible)
+            ui.Tooltip(_personalProfile.Portrait == entry.Id ? $"{entry.Name} (selected)" : entry.Name);
+            if (!bounds.Visible || !clip.Contains(bounds.MinX, bounds.MinY, bounds.MaxX, bounds.MaxY))
                 continue;
 
-            if (selected)
-                ui.DrawRect(UiLayer.Window, bounds.MinX + 1, bounds.MinY + 1, bounds.MaxX - 1, bounds.MaxY - 1,
-                    ui.Palette.Accent, rounding: 4 * scale, thickness: 2 * scale);
-            float center = (bounds.MinX + bounds.MaxX) / 2;
-            float size = Math.Min(artSize, Math.Max(1, width - 2 * gap));
-            DrawAvatarArt(ui, icon, portrait, center - size / 2,
-                bounds.MinY + gap + (artSize - size) / 2, size);
-            float labelWidth = width - gap;
-            float labelY = bounds.MinY + artSize + 2 * gap;
-            Func<string, float> measure = text => ui.MeasureText(text).Width;
-            var (first, remaining) = PartyText.TakeLine(title, labelWidth, measure);
-            DrawLabel(first, labelY);
-            if (remaining.Length > 0)
-                DrawLabel(PartyText.Fit(remaining, labelWidth, measure), labelY + lineHeight);
-
-            void DrawLabel(string label, float y) =>
-                ui.DrawText(UiLayer.Window, center - measure(label) / 2, y, label, ui.Palette.Text);
+            DrawAvatarArt(ui, PartyIcon.None, entry.Id, bounds.MinX, bounds.MinY, size);
         }
     }
 
+    private void DrawSelectedAvatar(UiDraw ui, PartyContentClip clip, float scale)
+    {
+        ui.TextWrapped("Selected Avatar");
+        string? id = _personalProfile.Portrait;
+        var entry = _portraits.Find(id);
+        var icon = _personalProfile.Icon;
+        string title = entry?.Name ?? (id is null && icon != PartyIcon.None ? icon.ToString() : "Default silhouette");
+        var cursor = ui.Cursor;
+        float size = Math.Min(110 * scale, cursor.AvailWidth * .4f);
+        if (size <= 0)
+            return;
+
+        ui.Space(size, size);
+        if (clip.Contains(cursor.ScreenX, cursor.ScreenY, cursor.ScreenX + size, cursor.ScreenY + size))
+        {
+            DrawChrome(ui, "slot_normal", cursor.ScreenX, cursor.ScreenY, size, size, scale);
+            DrawAvatarArt(ui, icon, id, cursor.ScreenX, cursor.ScreenY, size);
+        }
+        // Keep the text in its own bounded column alongside the selected portrait.
+        ui.SameLine(spacing: 14 * scale);
+        float details = ui.Cursor.AvailWidth;
+        if (details >= 55 * scale)
+        {
+            DrawPanel(ui, "avatar-details", details, size, _ =>
+            {
+                ui.TextWrapped(title);
+                ui.Tooltip(title);
+                if (entry is not null)
+                    ui.TextWrapped(_portraits.IsDefault(id) ? "Default Icons"
+                        : CustomAvatars.IsId(id) ? "Custom Avatars" : entry.Folder ?? "Survivors");
+            });
+        }
+
+        if ((id is not null || icon != PartyIcon.None) && SettingsButton(ui, "Use default silhouette"))
+            SavePersonalProfile(PartyIcon.None, _personalProfile.Name, null);
+    }
+
+    private bool ArtButton(UiDraw ui, PartyContentClip clip, string title, string id, string asset,
+        float width, float height, float scale, float captionInset = 0)
+    {
+        if (width <= 0 || height <= 0)
+            return false;
+
+        using var normal = ui.PushColor(UiColorSlot.Button, new(0, 0, 0, 0));
+        using var hover = ui.PushColor(UiColorSlot.ButtonHovered, new(0, 0, 0, 0));
+        using var active = ui.PushColor(UiColorSlot.ButtonActive, new(0, 0, 0, 0));
+        bool clicked = ui.Button($"##{id}", width, height);
+        var bounds = ui.LastItem;
+        if (!bounds.Visible)
+            return false;
+
+        bool contained = clip.Contains(bounds.MinX, bounds.MinY, bounds.MaxX, bounds.MaxY);
+        if (!contained)
+            return false;
+
+        var tint = ui.ItemHovered ? new Color(255, 239, 215) : (Color?)null;
+        DrawChrome(ui, asset, bounds.MinX, bounds.MinY, width, height, scale, tint);
+        if (title.Length > 0)
+        {
+            float inset = Math.Max(8, captionInset);
+            string caption = PartyText.Fit(title, width - inset - 8, value => ui.MeasureText(value).Width);
+            var measured = ui.MeasureText(caption);
+            ui.DrawText(UiLayer.Window, bounds.MinX + inset, bounds.MinY + (height - measured.Height) / 2,
+                caption, ui.Palette.Text);
+            ui.Tooltip(title);
+        }
+        return clicked;
+    }
+
+#pragma warning disable KILNX033 // The pinned UI exposes clipped mod textures and source-pixel nine-slice borders.
+    private void DrawChrome(UiDraw ui, string name, float x, float y, float width, float height, float scale,
+        Color? tint = null)
+    {
+        if (width <= 0 || height <= 0 || _portraits.Chrome(name) is not { } image)
+            return;
+
+        // Straight rules may fill the available width. The ornament is a separate, uniformly scaled image.
+        if (name is "divider" or "divider_ornate")
+        {
+            float factor = Math.Min(width / image.Width, height / image.Height);
+            float artWidth = image.Width * factor;
+            float artHeight = image.Height * factor;
+            float left = x + (width - artWidth) / 2;
+            float top = y + (height - artHeight) / 2;
+            var color = new Color(129, 104, 75, 153);
+            float rule = y + height / 2;
+            ui.DrawRect(UiLayer.Window, x, rule, left, rule + Math.Max(1, scale), color);
+            ui.DrawRect(UiLayer.Window, left + artWidth, rule, x + width, rule + Math.Max(1, scale), color);
+            ui.NineSliceImage(image, left, top, left + artWidth, top + artHeight,
+                new UiNineSliceOptions { Stretch = true }, tint, UiLayer.Window);
+            return;
+        }
+
+        // Keep corners, glyphs and slot flourishes at one uniform scale from their source pixels.
+        var options = name switch
+        {
+            "panel_large" => Slice((0, 0, .975f, .975f), (.06f, .07f, .06f, .07f), .53f * scale),
+            "folder_expanded" or "folder_collapsed" =>
+                Slice((0, 0, .973f, name == "folder_expanded" ? .78f : .74f), (.25f, .13f, .03f, .13f),
+                    Math.Min(height / 83, width / 430)),
+            "button_normal" or "button_selected" or "button_small" =>
+                Slice((0, 0, .92f, name == "button_selected" ? .72f : name == "button_small" ? .67f : .86f),
+                    (.05f, .14f, .05f, .14f), height / 112),
+            "slot_normal" => Slice((0, 0, .94f, .86f), (.12f, .12f, .12f, .12f), width / 240),
+            "slot_selected" => Slice((.04f, 0, .88f, .89f), (.20f, .20f, .20f, .20f), width / 260),
+            _ => new UiNineSliceOptions { Stretch = true }
+        };
+
+        UiNineSliceOptions Slice((float Left, float Top, float Right, float Bottom) source,
+            (float Left, float Top, float Right, float Bottom) border, float factor)
+        {
+            float sx = image.Width * (source.Right - source.Left) * factor;
+            float sy = image.Height * (source.Bottom - source.Top) * factor;
+            return new UiNineSliceOptions
+            {
+                Source = source,
+                Border = border,
+                Edge = (sx * border.Left, sy * border.Top, sx * border.Right, sy * border.Bottom)
+            };
+        }
+        ui.NineSliceImage(image, x, y, x + width, y + height, options, tint, UiLayer.Window);
+    }
+#pragma warning restore KILNX033
     private void DrawAvatarArt(UiDraw ui, PartyIcon icon, string? portrait, float x, float y, float size)
     {
         icon = PartyIcons.Fallback(icon, portrait);
         if ((portrait is null ? PartyIcons.Image(icon) : _portraits.Image(portrait)) is { } image)
         {
 #pragma warning disable KILNX033 // Draw the asset in the grid's clipped window layer.
-            var (width, height) = SurvivorPortraits.Fit(image, size);
-            float left = x + (size - width) / 2;
-            float top = y + (size - height) / 2;
-            if (ui.NineSliceImage(image, left, top, left + width, top + height,
+            var bounds = SurvivorPortraits.FitAvatar(image.Width, image.Height, size);
+            float left = x + bounds.X;
+            float top = y + bounds.Y;
+            if (ui.NineSliceImage(image, left, top, left + bounds.Width, top + bounds.Height,
                 new UiNineSliceOptions { Stretch = true }, layer: UiLayer.Window))
                 return;
 #pragma warning restore KILNX033
@@ -775,14 +1021,15 @@ public sealed class KilnPartyMod : Mod
             ui.Palette.Text, rounding: size * .12f);
     }
 
-    private void DrawPerson(UiDraw ui, PartyPerson person, string prefix = "")
+    private void DrawPerson(UiDraw ui, PartyContentClip clip, PartyPerson person, string prefix = "")
     {
         float size = Math.Min(ui.Cursor.LineHeight, ui.Cursor.AvailWidth / 4);
         if (size > 0)
         {
             var cursor = ui.Cursor;
-            DrawAvatarArt(ui, person.Icon, person.Portrait, cursor.ScreenX, cursor.ScreenY, size);
             ui.Space(size, size);
+            if (clip.Contains(cursor.ScreenX, cursor.ScreenY, cursor.ScreenX + size, cursor.ScreenY + size))
+                DrawAvatarArt(ui, person.Icon, person.Portrait, cursor.ScreenX, cursor.ScreenY, size);
             ui.SameLine(spacing: 6 * ui.Scale);
         }
         ui.TextWrapped(prefix + PersonLabel(person));
@@ -852,42 +1099,43 @@ public sealed class KilnPartyMod : Mod
         return $"{person.Name}{level}{leader}{status}";
     }
 
-    internal static bool HidePartyUi(ScreenKind kind) =>
-        kind is ScreenKind.Loading or ScreenKind.MainMenu or ScreenKind.Title;
-
     private void ToggleManagement()
     {
-        if (_window?.Open == true)
-            _window.Hide();
+        if (_screen?.IsOpen == true)
+        {
+            SavePersonalProfile(_personalProfile.Icon, _displayNameInput, _personalProfile.Portrait);
+            _screen.Close();
+        }
         else
             ShowManagement();
     }
 
     private void ShowManagement()
     {
-        if (_window is null || _window.Open || HidePartyUi(Ui.Screens.Current.Kind))
+        if (_screen is null || _screen.IsOpen || !PartyUiVisibility.AllowsUi(Ui.Screens.Current, Client.State))
             return;
         _openSelectedAvatarFolder = true;
-        _window.Show();
+        _displayNameInput = _personalProfile.Name;
+        _screen.Open();
     }
 
     private void OnScreenChanged(GameScreen previous, GameScreen current)
     {
-        if (HidePartyUi(current.Kind))
+        if (!PartyUiVisibility.AllowsUi(current, Client.State))
             SuspendPartyUi();
     }
 
     private void SuspendPartyUi()
     {
-        if (_window?.Open == true)
-            _window.Hide();
+        if (_screen?.IsOpen == true)
+            _screen.Close();
         _placement?.Finish();
     }
 
     [Subscribe]
     private void DrawParty(RenderFrameEvent frame)
     {
-        if (HidePartyUi(frame.Screen.Kind))
+        if (!PartyUiVisibility.AllowsUi(frame.Screen, Client.State))
         {
             SuspendPartyUi();
             return;
@@ -901,7 +1149,7 @@ public sealed class KilnPartyMod : Mod
         }
 
         bool inWorld = Network.ServerHasKiln && Volatile.Read(ref _viewSession) == Client.ClientWorldSession;
-        var hud = _healthBars is not null
+        var hud = _healthBars is not null && _screen?.IsOpen != true
             ? _placement?.Draw(frame, inWorld ? Volatile.Read(ref _view) : null, _healthBars.Colors)
             : null;
         _notifications.Draw(frame, Client.ClientWorldSession, hud);

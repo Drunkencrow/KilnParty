@@ -41,9 +41,8 @@ internal sealed class PartyPlacement : IDisposable
 
     }
 
-    public void Controls(UiDraw ui, UiWindow settings)
+    public void Controls(UiDraw ui, UiScreen settings)
     {
-        KilnPartyMod.DrawSection(ui, "UI Placement");
         const string saveHint = "Press Esc to save position.";
         bool hintFits = ui.MeasureText("Move Party HUD").Width + ui.MeasureText(saveHint).Width
             + 4 * MathF.Ceiling(8 * ui.Scale) <= ui.Cursor.AvailWidth;
@@ -52,7 +51,7 @@ internal sealed class PartyPlacement : IDisposable
             _draft = _saved;
             _offset = null;
             _wasHeld = false;
-            settings.Hide();
+            settings.Close();
             Ui.MenuOpen = false;
             _screen ??= CreatePlacementScreen();
             _screen.Open();
@@ -97,7 +96,7 @@ internal sealed class PartyPlacement : IDisposable
     public UiRect? Draw(RenderFrameEvent frame, PartyUpdate? party, HealthBarSettings.BarColors colors)
     {
         bool editing = _screen?.IsOpen == true;
-        if (!editing && (!frame.PlayHudShown || party is null))
+        if (!frame.PlayHudShown || (!editing && party is null))
             return null;
 
         var view = party ?? Preview;

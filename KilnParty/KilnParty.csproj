@@ -8,13 +8,13 @@
   <PropertyGroup>
     <KilnModId>kiln-party</KilnModId>
     <KilnModName>KilnParty</KilnModName>
-    <Version>0.2.10</Version>
+    <Version>0.2.14</Version>
     <Description>Server-managed parties and a live party HUD.</Description>
     <KilnSide>both</KilnSide>
     <KilnClients>mod</KilnClients>
     <KilnUpdatesRepository>Drunkencrow/KilnParty</KilnUpdatesRepository>
     <KilnUpdatesChannel>prerelease</KilnUpdatesChannel>
-    <KilnPackExclude>CustomAvatars/**;**/CustomAvatars/**;assets/cooked/**;assets/avatars/Craftspeople/**;assets/avatars/Assistants/**;assets/avatars/Villagers/**</KilnPackExclude>
+    <KilnPackExclude>CustomAvatars/**;**/CustomAvatars/**;assets/cooked/**;assets/avatars/**;assets/gui/**</KilnPackExclude>
     <!-- <PackageLicenseExpression>MIT</PackageLicenseExpression>   the licence others may use it under (kiln.mod.json "license") -->
     <!-- Kiln service assemblies this mod uses (they ship with Kiln, never with the mod). -->
     <KilnServices>Players;Chat;Network;Ui;Client</KilnServices>
@@ -26,10 +26,32 @@
     <KilnServer>$(MSBuildProjectDirectory)\..\.kilnparty-tools\server</KilnServer>
   </PropertyGroup>
   <ItemGroup>
+    <PartyGui Include="KilnParty_GUI_Asset_Pack/Assets/GUI/panel_large.png;KilnParty_GUI_Asset_Pack/Assets/GUI/button_small.png;KilnParty_GUI_Asset_Pack/Assets/GUI/divider.png;KilnParty_GUI_Asset_Pack/Assets/GUI/divider_ornate.png;KilnParty_GUI_Asset_Pack/Assets/GUI/button_normal.png;KilnParty_GUI_Asset_Pack/Assets/GUI/button_selected.png;KilnParty_GUI_Asset_Pack/Assets/GUI/folder_collapsed.png;KilnParty_GUI_Asset_Pack/Assets/GUI/folder_expanded.png;KilnParty_GUI_Asset_Pack/Assets/GUI/slot_normal.png;KilnParty_GUI_Asset_Pack/Assets/GUI/slot_selected.png" />
+    <Content Include="@(PartyGui)" TargetPath="assets/party-art/GUI/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="KilnParty_GUI_Asset_Pack/Assets/Avatars/Default Icons/*.png"
+             TargetPath="assets/party-art/Avatars/Default Icons/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="KilnParty_GUI_Asset_Pack/Assets/Avatars/Assistants/*.png"
+             TargetPath="assets/party-art/Avatars/Survivors/Assistants/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="KilnParty_GUI_Asset_Pack/Assets/Avatars/Craftspeople/*.png"
+             TargetPath="assets/party-art/Avatars/Survivors/Craftspeople/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="KilnParty_GUI_Asset_Pack/Assets/Avatars/Villagers/*.png"
+             TargetPath="assets/party-art/Avatars/Survivors/Villagers/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="KilnParty_GUI_Asset_Pack/avatar-catalog.json" TargetPath="assets/party-art/avatar-catalog.json" CopyToOutputDirectory="PreserveNewest" />
     <None Remove="CustomAvatars/**;**/CustomAvatars/**;assets/avatars/Craftspeople/**;assets/avatars/Assistants/**;assets/avatars/Villagers/**" />
   </ItemGroup>
   <!-- Other mods this one needs:
   <ItemGroup>
+    <PartyGui Include="KilnParty_GUI_Asset_Pack/Assets/GUI/panel_large.png;KilnParty_GUI_Asset_Pack/Assets/GUI/button_small.png;KilnParty_GUI_Asset_Pack/Assets/GUI/divider.png;KilnParty_GUI_Asset_Pack/Assets/GUI/divider_ornate.png;KilnParty_GUI_Asset_Pack/Assets/GUI/button_normal.png;KilnParty_GUI_Asset_Pack/Assets/GUI/button_selected.png;KilnParty_GUI_Asset_Pack/Assets/GUI/folder_collapsed.png;KilnParty_GUI_Asset_Pack/Assets/GUI/folder_expanded.png;KilnParty_GUI_Asset_Pack/Assets/GUI/slot_normal.png;KilnParty_GUI_Asset_Pack/Assets/GUI/slot_selected.png" />
+    <Content Include="@(PartyGui)" TargetPath="assets/party-art/GUI/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="KilnParty_GUI_Asset_Pack/Assets/Avatars/Default Icons/*.png"
+             TargetPath="assets/party-art/Avatars/Default Icons/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="KilnParty_GUI_Asset_Pack/Assets/Avatars/Assistants/*.png"
+             TargetPath="assets/party-art/Avatars/Survivors/Assistants/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="KilnParty_GUI_Asset_Pack/Assets/Avatars/Craftspeople/*.png"
+             TargetPath="assets/party-art/Avatars/Survivors/Craftspeople/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="KilnParty_GUI_Asset_Pack/Assets/Avatars/Villagers/*.png"
+             TargetPath="assets/party-art/Avatars/Survivors/Villagers/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="KilnParty_GUI_Asset_Pack/avatar-catalog.json" TargetPath="assets/party-art/avatar-catalog.json" CopyToOutputDirectory="PreserveNewest" />
     <KilnDependency Include="some-mod" Version="^1.0" />
     <KilnDependency Include="nice-to-have" Version="*" Optional="true" />
   </ItemGroup>

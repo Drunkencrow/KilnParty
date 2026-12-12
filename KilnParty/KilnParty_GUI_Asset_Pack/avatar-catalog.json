@@ -1,0 +1,212 @@
+[
+  {
+    "id": "survivor/assistants/alchemist_assistant",
+    "name": "Alchemist Assistant",
+    "file": "Assets/Avatars/Survivors/Assistants/Alchemist_Assistant.png"
+  },
+  {
+    "id": "survivor/assistants/bard_assistant",
+    "name": "Bard Assistant",
+    "file": "Assets/Avatars/Survivors/Assistants/Bard_Assistant.png"
+  },
+  {
+    "id": "survivor/assistants/carpenter_assistant",
+    "name": "Carpenter Assistant",
+    "file": "Assets/Avatars/Survivors/Assistants/Carpenter_Assistant.png"
+  },
+  {
+    "id": "survivor/assistants/collector_assistant",
+    "name": "Collector Assistant",
+    "file": "Assets/Avatars/Survivors/Assistants/Collector_Assistant.png"
+  },
+  {
+    "id": "survivor/assistants/farmer_assistant",
+    "name": "Farmer Assistant",
+    "file": "Assets/Avatars/Survivors/Assistants/Farmer_Assistant.png"
+  },
+  {
+    "id": "survivor/assistants/hunter_assistant",
+    "name": "Hunter Assistant",
+    "file": "Assets/Avatars/Survivors/Assistants/Hunter_Assistant.png"
+  },
+  {
+    "id": "survivor/assistants/rochelle_anders",
+    "name": "Rochelle Anders",
+    "file": "Assets/Avatars/Survivors/Assistants/Rochelle_Anders.png"
+  },
+  {
+    "id": "survivor/craftspeople/alchemist",
+    "name": "Alchemist",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Alchemist.png"
+  },
+  {
+    "id": "survivor/craftspeople/ancient_researcher",
+    "name": "Ancient Researcher",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Ancient_Researcher.png"
+  },
+  {
+    "id": "survivor/craftspeople/barber",
+    "name": "Barber",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Barber.png"
+  },
+  {
+    "id": "survivor/craftspeople/bard",
+    "name": "Bard",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Bard.png"
+  },
+  {
+    "id": "survivor/craftspeople/blacksmith",
+    "name": "Blacksmith",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Blacksmith.png"
+  },
+  {
+    "id": "survivor/craftspeople/carpenter",
+    "name": "Carpenter",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Carpenter.png"
+  },
+  {
+    "id": "survivor/craftspeople/collector",
+    "name": "Collector",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Collector.png"
+  },
+  {
+    "id": "survivor/craftspeople/farmer",
+    "name": "Farmer",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Farmer.png"
+  },
+  {
+    "id": "survivor/craftspeople/fisher",
+    "name": "Fisher",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Fisher.png"
+  },
+  {
+    "id": "survivor/craftspeople/hunter",
+    "name": "Hunter",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Hunter.png"
+  },
+  {
+    "id": "survivor/craftspeople/lunar_new_year_trader",
+    "name": "Lunar New Year Trader",
+    "file": "Assets/Avatars/Survivors/Craftspeople/Lunar_New_Year_Trader.png"
+  },
+  {
+    "id": "survivor/villagers/anton_godwin",
+    "name": "Anton Godwin",
+    "file": "Assets/Avatars/Survivors/Villagers/Anton_Godwin.png"
+  },
+  {
+    "id": "survivor/villagers/gabrielle_fairburn",
+    "name": "Gabrielle Fairburn",
+    "file": "Assets/Avatars/Survivors/Villagers/Gabrielle_Fairburn.png"
+  },
+  {
+    "id": "survivor/villagers/gunther_galeforth",
+    "name": "Gunther Galeforth",
+    "file": "Assets/Avatars/Survivors/Villagers/Gunther_Galeforth.png"
+  },
+  {
+    "id": "survivor/villagers/hannah_reed",
+    "name": "Hannah Reed",
+    "file": "Assets/Avatars/Survivors/Villagers/Hannah_Reed.png"
+  },
+  {
+    "id": "survivor/villagers/hugo_vanderhall",
+    "name": "Hugo Vanderhall",
+    "file": "Assets/Avatars/Survivors/Villagers/Hugo_Vanderhall.png"
+  },
+  {
+    "id": "survivor/villagers/kaori_conway",
+    "name": "Kaori Conway",
+    "file": "Assets/Avatars/Survivors/Villagers/Kaori_Conway.png"
+  },
+  {
+    "id": "survivor/villagers/marianne_reed",
+    "name": "Marianne Reed",
+    "file": "Assets/Avatars/Survivors/Villagers/Marianne_Reed.png"
+  },
+  {
+    "id": "survivor/villagers/oscar_godwin",
+    "name": "Oscar Godwin",
+    "file": "Assets/Avatars/Survivors/Villagers/Oscar_Godwin.png"
+  },
+  {
+    "id": "survivor/villagers/ramone_jones",
+    "name": "Ramone Jones",
+    "file": "Assets/Avatars/Survivors/Villagers/Ramone_Jones.png"
+  },
+  {
+    "id": "survivor/villagers/robert_gibson",
+    "name": "Robert Gibson",
+    "file": "Assets/Avatars/Survivors/Villagers/Robert_Gibson.png"
+  },
+  {
+    "id": "default/flame",
+    "name": "Flame",
+    "file": "Assets/Avatars/Default Icons/flame.png"
+  },
+  {
+    "id": "default/feather",
+    "name": "Feather",
+    "file": "Assets/Avatars/Default Icons/feather.png"
+  },
+  {
+    "id": "default/pickaxe",
+    "name": "Pickaxe",
+    "file": "Assets/Avatars/Default Icons/pickaxe.png"
+  },
+  {
+    "id": "default/anvil",
+    "name": "Anvil",
+    "file": "Assets/Avatars/Default Icons/anvil.png"
+  },
+  {
+    "id": "default/potion",
+    "name": "Potion",
+    "file": "Assets/Avatars/Default Icons/potion.png"
+  },
+  {
+    "id": "default/book",
+    "name": "Book",
+    "file": "Assets/Avatars/Default Icons/book.png"
+  },
+  {
+    "id": "default/tower",
+    "name": "Tower",
+    "file": "Assets/Avatars/Default Icons/tower.png"
+  },
+  {
+    "id": "default/tent",
+    "name": "Tent",
+    "file": "Assets/Avatars/Default Icons/tent.png"
+  },
+  {
+    "id": "default/tree",
+    "name": "Tree",
+    "file": "Assets/Avatars/Default Icons/tree.png"
+  },
+  {
+    "id": "default/stag",
+    "name": "Stag",
+    "file": "Assets/Avatars/Default Icons/stag.png"
+  },
+  {
+    "id": "default/wolf",
+    "name": "Wolf",
+    "file": "Assets/Avatars/Default Icons/wolf.png"
+  },
+  {
+    "id": "default/crow",
+    "name": "Crow",
+    "file": "Assets/Avatars/Default Icons/crow.png"
+  },
+  {
+    "id": "default/snake",
+    "name": "Snake",
+    "file": "Assets/Avatars/Default Icons/snake.png"
+  },
+  {
+    "id": "default/crystal",
+    "name": "Crystal",
+    "file": "Assets/Avatars/Default Icons/crystal.png"
+  }
+]
