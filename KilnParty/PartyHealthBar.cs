@@ -28,11 +28,6 @@ internal static class PartyHealthBar
         var size = measure(value, font);
         float x = (left + right - size.Width) / 2;
         float y = (top + bottom - size.Height) / 2;
-        Color shadow = new(14, 12, 14, 220);
-        text(x - edge, y, value, shadow, font);
-        text(x + edge, y, value, shadow, font);
-        text(x, y - edge, value, shadow, font);
-        text(x, y + edge, value, shadow, font);
         text(x, y, value, new(255, 255, 255), font);
     }
 }

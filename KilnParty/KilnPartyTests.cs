@@ -124,7 +124,7 @@ public sealed class KilnPartyTests
     {
         var portraits = new SurvivorPortraits(modDirectory, message => throw new InvalidDataException(message));
         var folders = portraits.CreateFolders();
-        Assert.True(folders.Count == 28);
+        Assert.True(folders.Count == 42 && folders.Children["Survivors"].Count == 0);
         Assert.True(folders.Children["Assistants"].Count == 7 && folders.Children["Craftspeople"].Count == 11
             && folders.Children["Villagers"].Count == 10);
         Assert.True(folders.OpenSelection("hunter-assistant") && folders.Children["Assistants"].Open
@@ -155,7 +155,7 @@ public sealed class KilnPartyTests
             (message, font) => (message.Length * 6, font),
             (_, _, value, color, _) => labels.Add((value, color)));
         Assert.True(bars.Count == 2 && bars[0].Equals((200f, colors.Missing)) && bars[1].Equals((50f, colors.Fill)));
-        Assert.True(labels.Count == 5 && labels[^1].Value == "25 / 100"
+        Assert.True(labels.Count == 1 && labels[^1].Value == "25 / 100"
             && labels[^1].Color.Equals(new Color(255, 255, 255)));
     }
 
@@ -190,6 +190,20 @@ public sealed class KilnPartyTests
         Assert.True(PartyIcons.Fallback(PartyIcon.Star, missingId) == PartyIcon.None);
         Assert.True(PartyIcons.Fallback(PartyIcon.Star, null) == PartyIcon.Star);
         Assert.True(CustomAvatars.ReadPng(Path.Combine(avatars.Custom.DirectoryPath, "broken.png")) is null);
+    }
+
+    public void Bright_health_colors_meet_white_text_contrast()
+    {
+        foreach (uint rgb in new uint[] { 0x9e342f, 0x46c77b, 0x58a6ff, 0xf0ce49, 0xb489ef, 0xffffff })
+        {
+            var colors = HealthBarSettings.ReadableColors(rgb);
+            Check(colors.Fill);
+            Check(colors.Missing);
+        }
+        Assert.True(HealthBarSettings.ReadableColors(0x9e342f).Fill.Equals(new Color(158, 52, 47)));
+
+        static void Check(Color color) => Assert.True(1.05 / (.05 +
+            HealthBarSettings.Luminance(color.R, color.G, color.B)) >= 4.5);
     }
 
     private const string RedPng = "89504E470D0A1A0A0000000D4948445200000001000000010802000000907753DE0000000F494441547801010400FBFF00FF0000030101008D1DE5820000000049454E44AE426082";

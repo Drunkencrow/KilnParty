@@ -52,11 +52,10 @@ public sealed class KilnPartyMod : Mod
     private string _displayNameInput = "";
     private SurvivorPortraits _portraits = null!;
     private SurvivorPortraits.AvatarFolder _survivorFolder = null!;
-    private bool _defaultFolderOpen;
-    private enum SettingsSection { Placement, Profile, Accessibility, Party, Picture }
+    private enum SettingsSection { Accessibility, Party, Picture, Profile }
     private SettingsSection _section = SettingsSection.Picture;
     private static readonly string[] SectionNames =
-        ["UI Placement", "Your Profile", "Accessibility", "Party Controls", "Personal Picture"];
+        ["Accessibility", "Party Controls", "Personal Picture", "Your Profile"];
     private bool _openSelectedAvatarFolder = true;
     private HealthBarSettings? _healthBars;
     private string? _customFolderError;
@@ -468,6 +467,7 @@ public sealed class KilnPartyMod : Mod
         using var border = ui.PushColor(UiColorSlot.Border, new(136, 105, 67));
         using var track = ui.PushColor(UiColorSlot.ScrollbarBg, new(36, 30, 28));
         using var thumb = ui.PushColor(UiColorSlot.ScrollbarGrab, new(127, 104, 74));
+        using var face = ui.Font(UiFont.Game);
         using var font = ui.FontSize(20 * scale / ui.Scale);
         using var padding = ui.PushVar(UiStyleVar.WindowPadding, 14 * scale, 12 * scale);
         using var spacing = ui.PushVar(UiStyleVar.ItemSpacing, 10 * scale, 8 * scale);
@@ -499,10 +499,12 @@ public sealed class KilnPartyMod : Mod
             Divider();
             switch (_section)
             {
-                case SettingsSection.Placement: _placement?.Controls(ui, screen); break;
                 case SettingsSection.Profile: DrawProfile(ui, clip, scale); break;
                 case SettingsSection.Accessibility: _healthBars?.Draw(ui, clip); break;
-                case SettingsSection.Party: DrawPartyControls(ui, clip); break;
+                case SettingsSection.Party:
+                    _placement?.Controls(ui, screen);
+                    DrawPartyControls(ui, clip);
+                    break;
                 case SettingsSection.Picture: DrawAvatarBrowser(ui, clip, scale); break;
             }
         });
@@ -778,15 +780,10 @@ public sealed class KilnPartyMod : Mod
         if (_openSelectedAvatarFolder)
         {
             string? selected = _personalProfile.Portrait;
-            bool survivorSelected = _survivorFolder.OpenSelection(selected);
+            bool localSelected = _survivorFolder.OpenSelection(selected);
             bool customSelected = custom?.Folder.OpenSelection(selected) == true;
-            _defaultFolderOpen = !survivorSelected && !customSelected;
-            if (selected is null || _portraits.IsDefault(selected))
-            {
-                _survivorFolder.Open = true;
-                if (_survivorFolder.Children.TryGetValue("Assistants", out var assistants))
-                    assistants.Open = true;
-            }
+            if (!localSelected && !customSelected)
+                _survivorFolder.Children["Default Icons"].Open = true;
             _openSelectedAvatarFolder = false;
         }
 
@@ -794,15 +791,11 @@ public sealed class KilnPartyMod : Mod
         float left = ui.Cursor.X;
         float width = Math.Max(0, Math.Min(ui.Cursor.AvailWidth, clip.Right - clip.Left));
         float gap = 10 * scale;
-        _defaultFolderOpen = DrawFolderHeader(ui, clip, $"Default Icons ({SurvivorPortraits.Defaults.Length})",
-            "default", _defaultFolderOpen, width, scale);
-        if (_defaultFolderOpen)
-            DrawAvatarGrid(ui, clip, SurvivorPortraits.Defaults, left, width, gap, scale);
-
-        DrawFolder(_survivorFolder, "survivors", 0);
+        IEnumerable<SurvivorPortraits.AvatarFolder> folders = _survivorFolder.Children.Values;
         if (custom is not null)
-            DrawFolder(custom.Folder, "custom", 0);
-
+            folders = folders.Append(custom.Folder);
+        foreach (var folder in folders.OrderBy(folder => folder.Name, StringComparer.OrdinalIgnoreCase))
+            DrawFolder(folder, folder.Name, 0);
         void DrawFolder(SurvivorPortraits.AvatarFolder folder, string key, int depth)
         {
             float indent = Math.Min(depth * 18 * scale, width / 8);
@@ -812,7 +805,7 @@ public sealed class KilnPartyMod : Mod
             if (!folder.Open)
                 return;
 
-            if (key == "custom" && custom is not null)
+            if (key == "Custom Avatars" && custom is not null)
             {
                 ui.TextWrapped("Custom avatars stay on this computer. Party members who have the same image can see it.");
                 if (SettingsButton(ui, "Open Custom Avatar Folder"))
@@ -931,7 +924,7 @@ public sealed class KilnPartyMod : Mod
             float inset = Math.Max(8, captionInset);
             string caption = PartyText.Fit(title, width - inset - 8, value => ui.MeasureText(value).Width);
             var measured = ui.MeasureText(caption);
-            ui.DrawText(UiLayer.Window, bounds.MinX + inset, bounds.MinY + (height - measured.Height) / 2,
+            ui.DrawText(UiLayer.Window, bounds.MinX + (captionInset > 0 ? inset : (width - measured.Width) / 2), bounds.MinY + (height - measured.Height) / 2,
                 caption, ui.Palette.Text);
             ui.Tooltip(title);
         }
@@ -990,6 +983,22 @@ public sealed class KilnPartyMod : Mod
             };
         }
         ui.NineSliceImage(image, x, y, x + width, y + height, options, tint, UiLayer.Window);
+        if (name == "slot_normal")
+        {
+            const float stripTop = .76f;
+            const float stripBottom = .86f;
+            float factor = width / 240;
+            float cornerWidth = image.Width * .94f * .12f * factor;
+            float stripHeight = image.Height * (stripBottom - stripTop) * factor;
+            ui.NineSliceImage(image, x, y, x + width, y + stripHeight,
+                new UiNineSliceOptions
+                {
+                    Source = (0, stripTop, .94f, stripBottom),
+                    Border = (.12f, 0, .12f, 0),
+                    Edge = (cornerWidth, 0, cornerWidth, 0),
+                    FlipY = true
+                }, tint, UiLayer.Window);
+        }
     }
 #pragma warning restore KILNX033
     private void DrawAvatarArt(UiDraw ui, PartyIcon icon, string? portrait, float x, float y, float size)
@@ -1145,7 +1154,6 @@ public sealed class KilnPartyMod : Mod
             && custom.Contains(_personalProfile.Portrait ?? ""))
         {
             custom.Folder.OpenSelection(_personalProfile.Portrait);
-            _defaultFolderOpen = false;
         }
 
         bool inWorld = Network.ServerHasKiln && Volatile.Read(ref _viewSession) == Client.ClientWorldSession;

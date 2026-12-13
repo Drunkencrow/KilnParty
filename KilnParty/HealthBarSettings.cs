@@ -39,16 +39,36 @@ internal sealed class HealthBarSettings
             var preference = _preference;
             uint rgb = preference.Choice < Presets.Length ? Presets[preference.Choice]
                 : uint.Parse(preference.Custom.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-            byte red = (byte)(rgb >> 16);
-            byte green = (byte)(rgb >> 8);
-            byte blue = (byte)rgb;
-            Color missing = preference.Choice == 0 ? new(62, 35, 35)
-                : Light(red) * .2126 + Light(green) * .7152 + Light(blue) * .0722 > .18
-                    ? new(10, 11, 13) : new(239, 240, 245);
-            return new(new(red, green, blue), missing);
+            return ReadableColors(rgb);
         }
     }
 
+    internal static BarColors ReadableColors(uint rgb)
+    {
+        byte red = (byte)(rgb >> 16);
+        byte green = (byte)(rgb >> 8);
+        byte blue = (byte)rgb;
+        double low = 0, high = 1;
+        const double maximum = 1.05 / 4.5 - .05;
+        if (Luminance(red, green, blue) > maximum)
+        {
+            // Scale all channels together so a bright preset keeps its hue.
+            for (int i = 0; i < 9; i++)
+            {
+                double mid = (low + high) / 2;
+                if (Luminance((byte)(red * mid), (byte)(green * mid), (byte)(blue * mid)) <= maximum)
+                    low = mid;
+                else
+                    high = mid;
+            }
+            red = (byte)(red * low);
+            green = (byte)(green * low);
+            blue = (byte)(blue * low);
+        }
+        return new(new(red, green, blue), new(62, 35, 35));
+    }
+
+    internal static double Luminance(byte r, byte g, byte b) => Light(r) * .2126 + Light(g) * .7152 + Light(b) * .0722;
     private static double Light(byte channel)
     {
         double value = channel / 255d;

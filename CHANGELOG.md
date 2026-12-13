@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.2.15
+
+- Move HUD placement and size controls into Party Controls. Add four size presets, proportional drag resizing, and independent size and position resets.
+- Discover and sort sibling avatar folders while preserving existing avatar identifiers.
+- Repair the normal slot top border from its original artwork and center action captions.
+- Improve white health number contrast across all presets and custom colors. Use the game font in the F9 window.
+
 ## 0.2.14
 
 - Return F9 to a centered, resizable window with separate navigation, section controls, profile, and live HUD preview.

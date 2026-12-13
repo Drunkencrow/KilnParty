@@ -8,6 +8,7 @@ internal sealed class SurvivorPortraits
     internal sealed record Entry(string Id, string Name, string? Folder = null, string? File = null);
 
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+    private readonly SortedSet<string> _categories = new(StringComparer.OrdinalIgnoreCase) { "Survivors" };
     private readonly Dictionary<string, UiImage?> _images = new(StringComparer.Ordinal);
     private sealed record ArtworkEntry(string Id, string Name, string File);
     private readonly string _assetDirectory;
@@ -26,30 +27,25 @@ internal sealed class SurvivorPortraits
 
         try
         {
-            var entries = JsonSerializer.Deserialize<ArtworkEntry[]>(File.ReadAllText(catalog), JsonSerializerOptions.Web);
-            foreach (var entry in entries ?? [])
+            var entries = JsonSerializer.Deserialize<ArtworkEntry[]>(File.ReadAllText(catalog), JsonSerializerOptions.Web) ?? [];
+            var labels = entries.Where(entry => entry?.File is not null && !string.IsNullOrWhiteSpace(entry.Name))
+                .ToLookup(entry => entry.File, StringComparer.OrdinalIgnoreCase);
+            foreach (string directory in Directory.EnumerateDirectories(Path.Combine(_assetDirectory, "Avatars")))
             {
-                if (entry is null || string.IsNullOrWhiteSpace(entry.Name) || entry.Name.Any(char.IsControl))
+                string category = Path.GetFileName(directory);
+                if (category is "Custom Avatars" or "Default Icons")
                     continue;
-                if (string.IsNullOrWhiteSpace(entry.Id) || string.IsNullOrWhiteSpace(entry.File))
-                    continue;
-                string[] parts = entry.Id.Split('/');
-                if (parts is not ["survivor", _, _])
-                    continue;
-                string id = parts[2].Replace('_', '-'); // IDs already saved and sent by earlier releases.
-                string? category = parts[1] switch
+
+                _categories.Add(category);
+                foreach (string path in Directory.EnumerateFiles(directory, "*.png").Order(StringComparer.OrdinalIgnoreCase))
                 {
-                    "assistants" => "Assistants",
-                    "craftspeople" => "Craftspeople",
-                    "villagers" => "Villagers",
-                    _ => null
-                };
-                if (category is null || !IsSurvivorId(id))
-                    continue;
-                string file = Path.Combine("Avatars", "Survivors", category, parts[2] + ".png");
-                if (entry.File.Equals("Assets/" + file.Replace(Path.DirectorySeparatorChar, '/'), StringComparison.OrdinalIgnoreCase)
-                    && File.Exists(Path.Combine(_assetDirectory, entry.File["Assets/".Length..])))
-                    _entries.TryAdd(id, new(id, entry.Name, Folder: category, File: entry.File["Assets/".Length..]));
+                    string stem = Path.GetFileNameWithoutExtension(path);
+                    string id = stem.ToLowerInvariant().Replace('_', '-').Replace(' ', '-');
+                    string file = $"Avatars/{category}/{Path.GetFileName(path)}";
+                    string name = labels["Assets/" + file].FirstOrDefault()?.Name ?? stem.Replace('_', ' ');
+                    if (IsSurvivorId(id) && !name.Any(char.IsControl))
+                        _entries.TryAdd(id, new(id, name, category, file));
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -100,7 +96,12 @@ internal sealed class SurvivorPortraits
 
     internal AvatarFolder CreateFolders()
     {
-        var root = new AvatarFolder("Survivors");
+        var root = new AvatarFolder("Avatars");
+        foreach (string category in _categories)
+            root.Children.Add(category, new AvatarFolder(category));
+        var defaults = new AvatarFolder("Default Icons");
+        defaults.Entries.AddRange(Defaults);
+        root.Children.Add(defaults.Name, defaults);
         foreach (var entry in _entries.Values)
             root.Add(entry);
         return root;

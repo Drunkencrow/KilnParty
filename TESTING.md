@@ -1,5 +1,13 @@
 # KilnParty testing
 
+## 0.2.15
+
+Pending manual in-game testing.
+
+- [ ] Check the repaired slot border, centered button labels, alphabetized categories, and game font.
+- [ ] Drag the HUD corner, test each size preset and both resets, and confirm preferences persist after restart.
+- [ ] Compare white health numbers across the HUD and previews, including bright custom colors.
+
 ## 0.2.14
 
 Pending manual in-game testing.
