@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.2.16
+
+- Open Party Controls by default on F9.
+- Use Kiln's built-in toast with default settings for incoming invitations.
+- Show incoming invitations at the top of Party Controls with Accept and Cancel actions, including after the toast expires.
+
 ## 0.2.15
 
 - Move HUD placement and size controls into Party Controls. Add four size presets, proportional drag resizing, and independent size and position resets.

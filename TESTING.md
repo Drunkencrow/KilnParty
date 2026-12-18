@@ -1,5 +1,12 @@
 # KilnParty testing
 
+## 0.2.16
+
+Pending manual in-game testing.
+
+- [ ] Close F9 from another tab, reopen it, and confirm Party Controls is selected.
+- [ ] Send an invitation, check the default Kiln toast, open F9 while it is visible, and accept or cancel the invitation. Repeat after the toast expires and verify expired invitations cannot be accepted.
+
 ## 0.2.15
 
 Pending manual in-game testing.

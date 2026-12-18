@@ -53,7 +53,7 @@ public sealed class KilnPartyMod : Mod
     private SurvivorPortraits _portraits = null!;
     private SurvivorPortraits.AvatarFolder _survivorFolder = null!;
     private enum SettingsSection { Accessibility, Party, Picture, Profile }
-    private SettingsSection _section = SettingsSection.Picture;
+    private SettingsSection _section = SettingsSection.Party;
     private static readonly string[] SectionNames =
         ["Accessibility", "Party Controls", "Personal Picture", "Your Profile"];
     private bool _openSelectedAvatarFolder = true;
@@ -297,7 +297,7 @@ public sealed class KilnPartyMod : Mod
     private void ReceiveInviteNotice(PartyInviteNotice notice, NetContext context)
     {
         if (context.Sender.IsServer && Ui.Available)
-            _notifications.Show($"{notice.Inviter} invited you to {notice.Party}. Press F9 to respond.", seconds: 7);
+            Hud.Toast($"{notice.Inviter} invited you to {notice.Party}. Press F9 to respond.");
     }
 
     private static Player? FindCaller(CommandContext context) =>
@@ -492,7 +492,9 @@ public sealed class KilnPartyMod : Mod
         });
 
         Place(layout.Content);
-        DrawPanel(ui, "party-content-" + _section, layout.Content.Width, layout.Content.Height, clip =>
+        var contentId = _section == SettingsSection.Party && Volatile.Read(ref _management)?.Invitations.Any(invitation => invitation.Incoming) == true
+            ? "party-content-incoming" : "party-content-" + _section;
+        DrawPanel(ui, contentId, layout.Content.Width, layout.Content.Height, clip =>
         {
             using (ui.FontSize(29 * scale / ui.Scale))
                 ui.TextWrapped(SectionNames[(int)_section]);
@@ -502,6 +504,7 @@ public sealed class KilnPartyMod : Mod
                 case SettingsSection.Profile: DrawProfile(ui, clip, scale); break;
                 case SettingsSection.Accessibility: _healthBars?.Draw(ui, clip); break;
                 case SettingsSection.Party:
+                    DrawIncomingInvitations(ui, clip);
                     _placement?.Controls(ui, screen);
                     DrawPartyControls(ui, clip);
                     break;
@@ -720,26 +723,37 @@ public sealed class KilnPartyMod : Mod
                 Send(new PartyRequest("invite", person.Token));
         }
 
-        DrawSection(ui, "Pending Invitations");
-        foreach (var invitation in state.Invitations)
+        DrawSection(ui, "Outgoing Invitations");
+        foreach (var invitation in state.Invitations.Where(invitation => !invitation.Incoming))
         {
             var person = invitation.Other;
-            DrawPerson(ui, clip, person, invitation.Incoming ? "From " : "Pending for ");
-            if (invitation.Incoming)
-            {
-                bool inviteButtonsFit = ButtonsFit(ui, "Accept", "Decline");
-                if (SettingsButton(ui, $"Accept##{person.Token}"))
-                    Send(new PartyRequest("accept", person.Token));
-                if (inviteButtonsFit)
-                    ui.SameLine(spacing: MathF.Ceiling(8 * ui.Scale));
-                if (SettingsButton(ui, $"Decline##{person.Token}"))
-                    Send(new PartyRequest("decline", person.Token));
-            }
-            else if (SettingsButton(ui, $"Cancel invitation##{person.Token}"))
-            {
+            DrawPerson(ui, clip, person, "Pending for ");
+            if (SettingsButton(ui, $"Cancel invitation##{person.Token}"))
                 Send(new PartyRequest("cancel", person.Token));
-            }
         }
+    }
+
+    private void DrawIncomingInvitations(UiDraw ui, PartyContentClip clip)
+    {
+        var invitations = Volatile.Read(ref _management)?.Invitations;
+        if (invitations is null || !invitations.Any(invitation => invitation.Incoming))
+            return;
+
+        DrawSection(ui, "Party Invitation");
+        foreach (var invitation in invitations.Where(invitation => invitation.Incoming))
+        {
+            var inviter = invitation.Other;
+            DrawPerson(ui, clip, inviter, "Invited by ");
+            ui.TextWrapped("Accept this party invitation?");
+            bool actionsFit = ButtonsFit(ui, "Accept", "Cancel");
+            if (SettingsButton(ui, $"Accept##invite-{inviter.Token}"))
+                Send(new PartyRequest("accept", inviter.Token));
+            if (actionsFit)
+                ui.SameLine(spacing: MathF.Ceiling(8 * ui.Scale));
+            if (SettingsButton(ui, $"Cancel##invite-{inviter.Token}"))
+                Send(new PartyRequest("decline", inviter.Token));
+        }
+        ui.Separator();
     }
 
     internal static void DrawSection(UiDraw ui, string title)
@@ -1116,13 +1130,19 @@ public sealed class KilnPartyMod : Mod
             _screen.Close();
         }
         else
+        {
+            // Fetch the authoritative invitation list before accepting a response.
+            Volatile.Write(ref _management, null);
             ShowManagement();
+        }
     }
 
     private void ShowManagement()
     {
         if (_screen is null || _screen.IsOpen || !PartyUiVisibility.AllowsUi(Ui.Screens.Current, Client.State))
             return;
+        _section = SettingsSection.Party;
+        _nextRefresh = 0;
         _openSelectedAvatarFolder = true;
         _displayNameInput = _personalProfile.Name;
         _screen.Open();
