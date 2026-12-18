@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.2.18
+
+- Add server-controlled, default-enabled same-party sharing of supported quest knowledge, lore, discoveries, and combat, mining and item-set XP.
+- Preserve normal quest eligibility and game-calculated quest rewards. Coalesce same-step combat awards to reduce duplicates.
+- Keep shared progress confined to online members of the current party.
+
+### 0.2.17
+
+- Migrate the development baseline to official Kiln 0.2.0-dev.33.11 and mod API 0.2.66.
+- Keep the F9 window explicitly in Kiln's game look.
+- Read bundled avatar and GUI artwork through Context.Files for folder and .kiln installs.
+
 ## 0.2.16
 
 - Open Party Controls by default on F9.

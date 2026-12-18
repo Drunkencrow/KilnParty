@@ -122,7 +122,29 @@ public sealed class KilnPartyTests
 
     public void Supplied_avatar_catalog_retains_legacy_ids_and_folders(string modDirectory)
     {
-        var portraits = new SurvivorPortraits(modDirectory, message => throw new InvalidDataException(message));
+        var portraits = new SurvivorPortraits(path => File.ReadAllBytes(Path.Combine(modDirectory, path)),
+            directory => Directory.EnumerateFiles(Path.Combine(modDirectory, directory), "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(modDirectory, path).Replace(Path.DirectorySeparatorChar, '/')).ToArray(),
+            message => throw new InvalidDataException(message));
+        AssertSuppliedAvatarCatalog(portraits);
+    }
+
+    public void Packaged_avatar_catalog_matches_folder_layout(string package)
+    {
+        using var archive = System.IO.Compression.ZipFile.OpenRead(package);
+        var portraits = new SurvivorPortraits(path =>
+        {
+            using var stream = archive.GetEntry(path)!.Open();
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            return memory.ToArray();
+        }, directory => archive.Entries.Where(entry => entry.FullName.StartsWith(directory + "/", StringComparison.Ordinal))
+            .Select(entry => entry.FullName).ToArray(), message => throw new InvalidDataException(message));
+        AssertSuppliedAvatarCatalog(portraits);
+    }
+
+    private static void AssertSuppliedAvatarCatalog(SurvivorPortraits portraits)
+    {
         var folders = portraits.CreateFolders();
         Assert.True(folders.Count == 42 && folders.Children["Survivors"].Count == 0);
         Assert.True(folders.Children["Assistants"].Count == 7 && folders.Children["Craftspeople"].Count == 11
@@ -204,6 +226,15 @@ public sealed class KilnPartyTests
 
         static void Check(Color color) => Assert.True(1.05 / (.05 +
             HealthBarSettings.Luminance(color.R, color.G, color.B)) >= 4.5);
+    }
+
+    public void Progression_sharing_defaults_and_combat_award_deduplication()
+    {
+        var settings = new PartyProgressionSettings();
+        Assert.True(settings.ShareQuests && settings.ShareLore && settings.ShareDiscoveries && settings.ShareExperience);
+        Assert.True(PartyProgression.SharedCount(ExperienceSource.Combat, [1, 1, 1]) == 1);
+        Assert.True(PartyProgression.SharedCount(ExperienceSource.Combat, [2, 1, 0]) == 2);
+        Assert.True(PartyProgression.SharedCount(ExperienceSource.Mining, [2, 1]) == 3);
     }
 
     private const string RedPng = "89504E470D0A1A0A0000000D4948445200000001000000010802000000907753DE0000000F494441547801010400FBFF00FF0000030101008D1DE5820000000049454E44AE426082";

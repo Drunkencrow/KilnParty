@@ -1,5 +1,19 @@
 # KilnParty testing
 
+## 0.2.18
+
+Pending manual in-game testing.
+
+- [ ] On Kiln dev.33.11, test with two party members across the map and an unrelated player. Test combat XP near and far, several kills in one step, mining, lore, discovery, and active quest progress.
+- [ ] Check unsupported inventory or named-query objectives and confirm no quest is started or rewarded twice by mirrored knowledge.
+- [ ] Leave a party during sharing, reconnect, and change each server config switch. Confirm offline and unrelated players receive no KilnParty grants.
+
+## 0.2.17
+
+Pending manual in-game testing.
+
+- [ ] On Kiln dev.33.11, check F9 window sizing, avatar art, toast placement, roster synchronization, and HUD placement after loading transitions.
+
 ## 0.2.16
 
 Pending manual in-game testing.

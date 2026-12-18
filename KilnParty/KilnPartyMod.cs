@@ -21,6 +21,7 @@ public sealed record PartyManagement(string? Name, bool CanLead, PartyPerson[] M
 public sealed class KilnPartyMod : Mod
 {
     private readonly PartyRoster _roster = new();
+    private PartyProgression? _progression;
     private readonly Dictionary<ulong, MemberState> _memberState = new();
     private readonly Dictionary<ulong, PlayerProfile> _profiles = new();
     private sealed record PlayerProfile(PartyIcon Icon = PartyIcon.None, string Name = "", string? Portrait = null);
@@ -63,7 +64,7 @@ public sealed class KilnPartyMod : Mod
 
     public override void OnLoad()
     {
-        _portraits = new SurvivorPortraits(Context.Info.Directory, message => Log.Info(message));
+        _portraits = new SurvivorPortraits(Context.Files.ReadAllBytes, Context.Files.Enumerate, message => Log.Info(message));
         if (!Network.Available)
         {
             Log.Info("KilnParty needs the Kiln network capability.");
@@ -76,7 +77,11 @@ public sealed class KilnPartyMod : Mod
             .RegisterJson<PartyManagement>(ReceiveManagement, NetDirection.ToClient)
             .RegisterJson<PartyInviteNotice>(ReceiveInviteNotice, NetDirection.ToClient);
         if (!Client.IsClient)
+        {
+            _progression = new PartyProgression(_roster, Config.Register<PartyProgressionSettings>(ConfigKind.Server),
+                message => Log.Info(message));
             Context.Tick.Pre += Publish;
+        }
         else
         {
             _profileFile = Path.Combine(Context.DataDirectory, "personal-profile.json");
@@ -89,12 +94,14 @@ public sealed class KilnPartyMod : Mod
             if (Ui.Available)
             {
                 _placement = new PartyPlacement(Context.DataDirectory, _portraits);
+#pragma warning disable KILNX033 // The current SDK exposes the game-look selection.
                 _screen = Ui.Screen(UiText.Of(("en", "KilnParty")), DrawSettings,
                     new UiScreenOptions
                     {
                         Width = PartySettingsLayout.WindowWidth, Height = PartySettingsLayout.WindowHeight,
-                        Resizable = true, TitleBar = false, CloseOnEscape = true, Style = UiStyle.Game
+                        Resizable = true, TitleBar = false, CloseOnEscape = true, Style = UiStyle.Game, ClassicLook = false
                     });
+#pragma warning restore KILNX033
                 KeyBindings.Register("kiln-party.gui", "F9", ToggleManagement, "Open party management", "KilnParty");
                 Ui.Screens.Changed += OnScreenChanged;
             }
@@ -110,6 +117,7 @@ public sealed class KilnPartyMod : Mod
         _screen?.Dispose();
         _placement?.Dispose();
         _portraits?.Custom?.Dispose();
+        _progression?.Reset();
         _channel?.Dispose();
     }
 
@@ -273,6 +281,7 @@ public sealed class KilnPartyMod : Mod
             return "Party action refused. Check membership, leadership, player availability, or invitation expiry.";
         if (action == "invite" && _roster.Find(actor) is { } party)
             NotifyInvite(actor, target, party.Name);
+        _progression?.MembershipChanged();
         PruneMemberState();
         return $"Party action complete ({action}).";
     }
@@ -311,8 +320,15 @@ public sealed class KilnPartyMod : Mod
             _memberState.Remove(id);
     }
 
+    [Subscribe]
+    private void ShareKnowledge(KnowledgeChangedEvent change) => _progression?.ObserveKnowledge(change);
+
+    [Subscribe]
+    private void ShareExperience(PlayerExperienceGainedEvent gain) => _progression?.ObserveExperience(gain);
+
     private void Publish(in TickInfo tick)
     {
+        _progression?.Tick(tick.Step);
         long now = Environment.TickCount64;
         if (now < _nextUpdate || !Players.Available || _channel is null)
             return;

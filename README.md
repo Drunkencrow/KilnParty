@@ -4,7 +4,7 @@ KilnParty is an MMO-style party HUD and management window for Enshrouded. The de
 
 ## Install and open
 
-1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.16 targets Kiln 0.2.0-dev.32.18 and mod API 0.2.46. Replace the old party mod on both sides before joining. Import the published ZIP through the Kiln launcher to record which archive you installed, then refresh the update check.
+1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.18 targets Kiln 0.2.0-dev.33.11 and mod API 0.2.66. Update the client and dedicated server together. Replace the old party mod on both sides before joining. Import the published ZIP through the Kiln launcher to record which archive you installed, then refresh the update check.
 2. Press **F9** in game, or enter **/partydev gui** in Enshrouded text chat. F9 can be rebound in Kiln's Keys menu and works with server text chat disabled.
 3. Create a party, find a player under **Available Players**, and send an invitation. The recipient gets a standard Kiln toast. F9 opens Party Controls and shows pending incoming invitations at the top with Accept and Cancel actions.
 
@@ -57,3 +57,16 @@ The roster retains offline members and the leader in memory. Restart persistence
 ## Development
 
 The local tools use .NET SDK 10.0.404 and the matching Kiln MDK. The installed dedicated server is Steam build 27094742. Client build 27093864 is the test target. Use the workspace-local tools in .kilnparty-tools and the commands in the [Kiln setup guide](https://frostdev.io/kiln/wiki/first-mod). See [TESTING.md](TESTING.md) for verification status.
+
+## Development baseline
+
+Kiln 0.2.0-dev.33.11 is the official live early-access build dated December 17, 2026. The project uses its matching SDK and mod API 0.2.66. Keep the downloaded SDK, API, CLI, and reference data aligned to that build. The SDK now produces a .kiln package and a release ZIP containing it. Read bundled resources through Context.Files. Custom avatar files and preferences continue to use Context.DataDirectory.
+
+Relevant changes for future KilnParty updates include native HUD-part positioning and visibility through Ui.GameHud (API 0.2.59), separate keyboard and controller bindings, and Ui.OpenSettings (API 0.2.66, experimental). These are available for future work. Use capability checks and compare the matching SDK documentation before adopting them. Retest the existing UI scaling, loading suppression, notification placement, and player synchronization on each runtime migration.
+
+Official release notes: https://frostdev.io/kiln/announcements/dev-33-11
+## Party progression sharing
+
+Server configuration for KilnParty includes four switches, all enabled by default: shareQuests, shareLore, shareDiscoveries, and shareExperience. Only online players from the same KilnParty roster receive shared progress, regardless of distance. Existing game quest rewards are paid by the game when mirrored knowledge completes a quest. Combat, mining, and item-set XP are relayed using Kiln's progression API without another XP event to prevent feedback.
+
+Quest sharing covers direct, player-knowledge journal requirements for quests that recipients already started and have not completed. Lore, discovered locations, obelisks, roots, wells, spires and shrines are shared when Kiln classifies their player knowledge. Named queries and inventory or other runtime-based objectives cannot be safely mapped to a specific quest by the pinned API. Combat XP events do not identify the kill, so equal awards in one server step are coalesced to reduce duplicate nearby XP. Two independent same-value kills in the same step can be undercounted. Native world-wide progression and ordinary vanilla XP continue according to the game's rules.

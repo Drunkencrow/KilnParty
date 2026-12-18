@@ -8,6 +8,8 @@
 
 ## Versioning
 
+- Current development baseline is the official live Kiln 0.2.0-dev.33.11 SDK and mod API 0.2.66. Matching local API and skill documentation lives under .kilnparty-tools/mdk-0.2.0-dev.33.11/reference. Read bundled assets through Context.Files so .kiln packages and folder installs work.
+
 - Check the local version and published releases before incrementing the version for each completed change batch. Use a patch increment by default and preserve the pinned Kiln runtime and mod API.
 - Synchronize the project, generated assembly and manifest, F9 display, package name, release metadata, and documentation. Record the update under Unreleased in CHANGELOG.md, build, and package it.
 - Never reuse a published version or increment a version solely to publish it.

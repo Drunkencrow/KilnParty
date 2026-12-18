@@ -11,41 +11,39 @@ internal sealed class SurvivorPortraits
     private readonly SortedSet<string> _categories = new(StringComparer.OrdinalIgnoreCase) { "Survivors" };
     private readonly Dictionary<string, UiImage?> _images = new(StringComparer.Ordinal);
     private sealed record ArtworkEntry(string Id, string Name, string File);
-    private readonly string _assetDirectory;
-    private readonly string _chromeDirectory;
+    private const string AssetDirectory = "assets/party-art/";
+    private readonly Func<string, byte[]> _read;
+
     private readonly Action<string> _report;
     internal CustomAvatars? Custom { get; set; }
 
-    internal SurvivorPortraits(string modDirectory, Action<string> report)
+    internal SurvivorPortraits(Func<string, byte[]> read, Func<string, IReadOnlyList<string>> enumerate,
+        Action<string> report)
     {
         _report = report;
-        _assetDirectory = Path.Combine(modDirectory, "assets", "party-art");
-        _chromeDirectory = Path.Combine(_assetDirectory, "GUI");
-        string catalog = Path.Combine(_assetDirectory, "avatar-catalog.json");
-        if (!File.Exists(catalog))
-            return;
-
+        _read = read;
+        const string avatars = AssetDirectory + "Avatars/";
         try
         {
-            var entries = JsonSerializer.Deserialize<ArtworkEntry[]>(File.ReadAllText(catalog), JsonSerializerOptions.Web) ?? [];
+            var entries = JsonSerializer.Deserialize<ArtworkEntry[]>(read(AssetDirectory + "avatar-catalog.json"),
+                JsonSerializerOptions.Web) ?? [];
             var labels = entries.Where(entry => entry?.File is not null && !string.IsNullOrWhiteSpace(entry.Name))
                 .ToLookup(entry => entry.File, StringComparer.OrdinalIgnoreCase);
-            foreach (string directory in Directory.EnumerateDirectories(Path.Combine(_assetDirectory, "Avatars")))
+            foreach (string path in enumerate(avatars.TrimEnd('/')))
             {
-                string category = Path.GetFileName(directory);
-                if (category is "Custom Avatars" or "Default Icons")
+                if (!path.StartsWith(avatars, StringComparison.Ordinal))
+                    continue;
+                string[] parts = path[avatars.Length..].Split('/');
+                if (parts is not [string category, string filename] || category is "Custom Avatars" or "Default Icons"
+                    || !filename.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 _categories.Add(category);
-                foreach (string path in Directory.EnumerateFiles(directory, "*.png").Order(StringComparer.OrdinalIgnoreCase))
-                {
-                    string stem = Path.GetFileNameWithoutExtension(path);
-                    string id = stem.ToLowerInvariant().Replace('_', '-').Replace(' ', '-');
-                    string file = $"Avatars/{category}/{Path.GetFileName(path)}";
-                    string name = labels["Assets/" + file].FirstOrDefault()?.Name ?? stem.Replace('_', ' ');
-                    if (IsSurvivorId(id) && !name.Any(char.IsControl))
-                        _entries.TryAdd(id, new(id, name, category, file));
-                }
+                string stem = Path.GetFileNameWithoutExtension(filename);
+                string id = stem.ToLowerInvariant().Replace('_', '-').Replace(' ', '-');
+                string name = labels[$"Assets/Avatars/{category}/{filename}"].FirstOrDefault()?.Name ?? stem.Replace('_', ' ');
+                if (IsSurvivorId(id) && !name.Any(char.IsControl))
+                    _entries.TryAdd(id, new(id, name, category, path));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -144,12 +142,11 @@ internal sealed class SurvivorPortraits
 
         if (!_images.TryGetValue(id, out var image))
         {
-            string path = builtIn ? Path.Combine(_assetDirectory, "Avatars", "Default Icons", id[5..] + ".png")
-                : Path.Combine(_assetDirectory, _entries[id].File!);
+            string path = builtIn ? AssetDirectory + "Avatars/Default Icons/" + id[5..] + ".png"
+                : _entries[id].File!;
             try
             {
-                if (File.Exists(path))
-                    image = Ui.LoadImage(path);
+                image = Ui.LoadImage(_read(path));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
@@ -165,7 +162,14 @@ internal sealed class SurvivorPortraits
         string key = "chrome:" + name;
         if (!_images.TryGetValue(key, out var image))
         {
-            image = Ui.LoadImage(Path.Combine(_chromeDirectory, name + ".png"));
+            try
+            {
+                image = Ui.LoadImage(_read(AssetDirectory + "GUI/" + name + ".png"));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                _report($"Could not load GUI artwork {name}: {ex.Message}");
+            }
             _images[key] = image;
         }
         return image;
