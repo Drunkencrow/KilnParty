@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.2.19
+
+- Add leader-only per-party Sharing Settings in F9 with read-only member views, verified leadership, and revision-checked live updates.
+- Add default-enabled core sharing, multiplier, quest and combat XP sharing controls, announcements, logging and opt-in diagnostics.
+- Delay ordinary shared quest XP for five seconds and avoid sharing it to recipients whose matching quest is already completed or rewarded.
+
 ## 0.2.18
 
 - Add server-controlled, default-enabled same-party sharing of supported quest knowledge, lore, discoveries, and combat, mining and item-set XP.

@@ -8,6 +8,8 @@ internal sealed class PartyRoster
         public string Name { get; } = name;
         public ulong Leader { get; set; } = leader;
         public List<ulong> Members { get; } = [leader];
+        public PartyProgressionSettings Sharing { get; set; } = new();
+        public int SharingRevision { get; set; }
     }
 
     internal sealed record Invitation(ulong Sender, ulong Recipient, Guid Party, long Expires);
@@ -17,13 +19,23 @@ internal sealed class PartyRoster
 
     public Party? Find(ulong member) => _memberships.GetValueOrDefault(member);
 
-    public bool Create(ulong leader, string name)
+    public bool Create(ulong leader, string name, PartyProgressionSettings? defaults = null)
     {
         if (leader == 0 || Find(leader) is not null)
             return false;
 
-        _memberships.Add(leader, new Party(Guid.NewGuid(), name, leader));
+        _memberships.Add(leader, new Party(Guid.NewGuid(), name, leader) { Sharing = defaults is { IsValid: true } ? defaults with { } : new() });
         RemoveIncoming(leader);
+        return true;
+    }
+
+    public bool UpdateSharing(ulong actor, Guid partyId, int revision, PartyProgressionSettings settings)
+    {
+        if (Find(actor) is not { } party || party.Id != partyId || party.Leader != actor
+            || party.SharingRevision != revision || !settings.IsValid)
+            return false;
+        party.Sharing = settings with { };
+        party.SharingRevision++;
         return true;
     }
 

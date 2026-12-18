@@ -1,5 +1,13 @@
 # KilnParty testing
 
+## 0.2.19
+
+Pending manual in-game testing.
+
+- [ ] Create two parties and confirm changing one party's settings does not affect the other.
+- [ ] Check member read-only controls, leader transfer, stale edits, all defaults, and immediate Apply Sharing Settings without rebooting.
+- [ ] Compare near and distant combat XP, quest XP with Double Quest XP on/off, multiplier at 0, 1 and 10, lore, discoveries, announcements, and diagnostics.
+
 ## 0.2.18
 
 Pending manual in-game testing.

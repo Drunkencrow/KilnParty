@@ -237,6 +237,33 @@ public sealed class KilnPartyTests
         Assert.True(PartyProgression.SharedCount(ExperienceSource.Mining, [2, 1]) == 3);
     }
 
+    public void Party_sharing_settings_are_leader_owned_and_versioned()
+    {
+        var roster = new PartyRoster();
+        Assert.True(roster.Create(1, "one") && roster.Add(1, 2) && roster.Create(3, "two"));
+        var party = roster.Find(1)!;
+        var defaults = party.Sharing;
+        Assert.True(defaults.ShareExperience && defaults.ShareQuests && defaults.ShareLore && defaults.ShareDiscoveries);
+        Assert.True(defaults.Multiplier == 1 && defaults.ShareQuestXp && defaults.ShareCombatXp && defaults.Log
+            && defaults.AnnounceInChat && !defaults.DoubleQuestXp && !defaults.LogEveryShare
+            && !defaults.TestSelfShare && !defaults.LogAllXp);
+        var changed = defaults with { ShareCombatXp = false, Multiplier = 2.5f };
+        Assert.True(!roster.UpdateSharing(2, party.Id, 0, changed));
+        Assert.True(!roster.UpdateSharing(3, party.Id, 0, changed));
+        Assert.True(!roster.UpdateSharing(1, party.Id, 0, changed with { Multiplier = float.NaN }));
+        Assert.True(!roster.UpdateSharing(1, party.Id, 0, changed with { Multiplier = 11 }));
+        Assert.True(roster.UpdateSharing(1, party.Id, 0, changed));
+        Assert.True(party.Sharing == changed && roster.Find(3)!.Sharing == defaults);
+        Assert.True(!PartyProgression.SharesSource(party.Sharing, ExperienceSource.Combat));
+        Assert.True(PartyProgression.SharesSource(party.Sharing, ExperienceSource.Quest));
+        Assert.True(PartyProgression.SharedAmount(100, 2, 2.5f) == 500);
+        Assert.True(PartyProgression.SharedAmount(100, 1, 0) == 0);
+        Assert.True(!roster.UpdateSharing(1, party.Id, 0, defaults));
+        Assert.True(roster.Transfer(1, 2));
+        Assert.True(!roster.UpdateSharing(1, party.Id, 1, defaults));
+        Assert.True(roster.UpdateSharing(2, party.Id, 1, defaults));
+    }
+
     private const string RedPng = "89504E470D0A1A0A0000000D4948445200000001000000010802000000907753DE0000000F494441547801010400FBFF00FF0000030101008D1DE5820000000049454E44AE426082";
     private const string BluePng = "89504E470D0A1A0A0000000D4948445200000001000000010802000000907753DE0000000F494441547801010400FBFF000000FF010301007CC274DB0000000049454E44AE426082";
 

@@ -7,7 +7,8 @@ public sealed record PartyRow(int Slot, string Name, int? Level, int? Health, in
 public sealed record PartyUpdate(Guid Id, string Name, bool Full, PartyRow[] Rows);
 
 public sealed record PartyRequest(string Action, int Target = 0, string Name = "",
-    PartyIcon Icon = PartyIcon.None, string? Portrait = null);
+    PartyIcon Icon = PartyIcon.None, string? Portrait = null, Guid PartyId = default, int SharingRevision = 0,
+    PartyProgressionSettings? Sharing = null);
 public sealed record PartyPerson(int Token, string Name, int? Level, bool Online, bool Leader, bool IsYou,
     PartyIcon Icon = PartyIcon.None, string? Portrait = null);
 public sealed record PartyInvitation(PartyPerson Other, bool Incoming);
@@ -16,12 +17,17 @@ public sealed record PartyManagement(string? Name, bool CanLead, PartyPerson[] M
     PartyPerson[] Available, PartyInvitation[] Invitations, string YourLabel, string? Result = null, bool Open = false,
     PartyIcon PersonalIcon = PartyIcon.None,
     string PersonalName = "", string? PersonalPortrait = null, string? SteamName = null, int? Level = null,
-    int? Health = null, int? HealthMax = null);
+    int? Health = null, int? HealthMax = null, Guid PartyId = default, int SharingRevision = 0,
+    PartyProgressionSettings? Sharing = null);
 
 public sealed class KilnPartyMod : Mod
 {
     private readonly PartyRoster _roster = new();
     private PartyProgression? _progression;
+    private ModConfig<PartyProgressionSettings>? _sharingDefaults;
+    private PartyProgressionSettings? _sharingDraft;
+    private Guid _sharingParty;
+    private int _sharingRevision = -1;
     private readonly Dictionary<ulong, MemberState> _memberState = new();
     private readonly Dictionary<ulong, PlayerProfile> _profiles = new();
     private sealed record PlayerProfile(PartyIcon Icon = PartyIcon.None, string Name = "", string? Portrait = null);
@@ -71,15 +77,17 @@ public sealed class KilnPartyMod : Mod
             return;
         }
 
-        _channel = Network.Channel("kiln-party:roster", version: "3")
+        _channel = Network.Channel("kiln-party:roster", version: "4")
             .RegisterJson<PartyUpdate>(Receive, NetDirection.ToClient)
             .RegisterJson<PartyRequest>(HandleRequest, NetDirection.ToServer)
             .RegisterJson<PartyManagement>(ReceiveManagement, NetDirection.ToClient)
             .RegisterJson<PartyInviteNotice>(ReceiveInviteNotice, NetDirection.ToClient);
         if (!Client.IsClient)
         {
-            _progression = new PartyProgression(_roster, Config.Register<PartyProgressionSettings>(ConfigKind.Server),
-                message => Log.Info(message));
+            _sharingDefaults = Config.Register<PartyProgressionSettings>(ConfigKind.Server);
+            _progression = new PartyProgression(_roster, message => Log.Info(message));
+            if (_sharingDefaults.Value.Log)
+                Log.Info("Party progression sharing initialized.");
             Context.Tick.Pre += Publish;
         }
         else
@@ -188,6 +196,7 @@ public sealed class KilnPartyMod : Mod
         string? result = request.Action switch
         {
             "view" => null,
+            "sharing" => UpdateSharing(player.AccountId, request),
             "create" or "invite" or "accept" or "decline" or "cancel" or "leave" or "remove" or "transfer" or "disband"
                 => Apply(player.AccountId, request.Action, target, request.Name ?? "",
                     Players.All.Any(p => p.AccountId == target && p.State == PlayerState.InGame)),
@@ -220,7 +229,8 @@ public sealed class KilnPartyMod : Mod
         return new PartyManagement(party?.Name, party?.Leader == viewer, members, available, invitations,
             DisplayName(viewer, online.FirstOrDefault(p => p.AccountId == viewer)),
             PersonalIcon: profile.Icon, PersonalName: profile.Name, PersonalPortrait: profile.Portrait,
-            SteamName: PlatformName(viewer, local), Level: vitals?.Level, Health: vitals?.Health, HealthMax: vitals?.HealthMax);
+            SteamName: PlatformName(viewer, local), Level: vitals?.Level, Health: vitals?.Health, HealthMax: vitals?.HealthMax,
+            PartyId: party?.Id ?? Guid.Empty, SharingRevision: party?.SharingRevision ?? 0, Sharing: party?.Sharing);
     }
 
     private int Token(ulong id)
@@ -265,7 +275,7 @@ public sealed class KilnPartyMod : Mod
         name = name.Trim();
         bool success = action switch
         {
-            "create" => name.Length is >= 1 and <= 30 && !name.Any(char.IsControl) && _roster.Create(actor, name),
+            "create" => name.Length is >= 1 and <= 30 && !name.Any(char.IsControl) && _roster.Create(actor, name, _sharingDefaults?.Value),
             "invite" => targetOnline && _roster.Invite(actor, target, now),
             "accept" => _roster.Respond(actor, target, true, now),
             "decline" => _roster.Respond(actor, target, false, now),
@@ -282,8 +292,41 @@ public sealed class KilnPartyMod : Mod
         if (action == "invite" && _roster.Find(actor) is { } party)
             NotifyInvite(actor, target, party.Name);
         _progression?.MembershipChanged();
+        if (action is "create" or "accept")
+            AnnounceSharing(actor);
+        else if (action == "direct-add")
+            AnnounceSharing(target);
         PruneMemberState();
         return $"Party action complete ({action}).";
+    }
+
+    private string UpdateSharing(ulong actor, PartyRequest request)
+    {
+        if (request.Sharing is null || !_roster.UpdateSharing(actor, request.PartyId, request.SharingRevision, request.Sharing))
+            return "Sharing settings refused. Only the current party leader can update the latest settings.";
+
+        _progression?.SettingsChanged(request.PartyId);
+        if (request.Sharing.Log)
+            Log.Info($"Party sharing settings updated by {actor}.");
+        return "Party sharing settings applied.";
+    }
+
+    [Subscribe]
+    private void OnSharingPlayerJoined(PlayerJoinedEvent joined)
+    {
+        if (!Client.IsClient)
+            AnnounceSharing(joined.Player.AccountId);
+    }
+
+    private void AnnounceSharing(ulong account)
+    {
+        if (_roster.Find(account) is not { } party || !party.Sharing.AnnounceInChat || !Chat.Available || !Players.Available)
+            return;
+        string status = party.Sharing.ShareExperience && Progression.Status is { Program: true, ExperienceGains: true }
+            ? "Party XP sharing is active." : "Party XP sharing is inactive.";
+        foreach (var member in Players.All.Where(player => player.State == PlayerState.InGame
+            && party.Members.Contains(player.AccountId)))
+            _ = Chat.Tell(member.Entity, $"KilnParty: {status}");
     }
 
     private void NotifyInvite(ulong actor, ulong target, string party)
@@ -705,6 +748,8 @@ public sealed class KilnPartyMod : Mod
             Send(new PartyRequest("leave"));
         }
 
+        DrawSharingSettings(ui, state);
+
         DrawSection(ui, "Current Party");
         if (state.Name is not null)
             ui.TextWrapped(state.Name);
@@ -746,6 +791,65 @@ public sealed class KilnPartyMod : Mod
             DrawPerson(ui, clip, person, "Pending for ");
             if (SettingsButton(ui, $"Cancel invitation##{person.Token}"))
                 Send(new PartyRequest("cancel", person.Token));
+        }
+    }
+
+    private void DrawSharingSettings(UiDraw ui, PartyManagement state)
+    {
+        if (state.Sharing is not { } saved)
+        {
+            _sharingDraft = null;
+            return;
+        }
+
+        if (_sharingParty != state.PartyId || _sharingRevision != state.SharingRevision || _sharingDraft is null
+            || !state.CanLead)
+        {
+            _sharingParty = state.PartyId;
+            _sharingRevision = state.SharingRevision;
+            _sharingDraft = saved with { };
+        }
+
+        var draft = _sharingDraft;
+        DrawSection(ui, "Sharing Settings");
+        if (!state.CanLead)
+            ui.TextWrapped("The party leader manages these settings.");
+
+        draft.ShareExperience = Toggle("Share XP", draft.ShareExperience);
+        draft.ShareQuests = Toggle("Share quest progress", draft.ShareQuests);
+        draft.ShareLore = Toggle("Share books and lore", draft.ShareLore);
+        draft.ShareDiscoveries = Toggle("Share discoveries", draft.ShareDiscoveries);
+
+        DrawSection(ui, "XP Settings");
+        float multiplier = draft.Multiplier;
+        if (state.CanLead)
+        {
+            ui.TextWrapped($"XP Multiplier: {multiplier:F2}");
+            ui.NextItemWidth(-1);
+            if (ui.Slider("##sharing-multiplier", ref multiplier, 0, 10))
+                draft.Multiplier = MathF.Round(multiplier, 2);
+        }
+        else
+            ui.TextWrapped($"XP Multiplier: {multiplier:F2}");
+
+        draft.DoubleQuestXp = Toggle("Double quest XP", draft.DoubleQuestXp);
+        draft.ShareQuestXp = Toggle("Share quest XP", draft.ShareQuestXp);
+        draft.ShareCombatXp = Toggle("Share combat XP", draft.ShareCombatXp);
+        draft.AnnounceInChat = Toggle("Announce in chat", draft.AnnounceInChat);
+        draft.Log = Toggle("Enable logging", draft.Log);
+        draft.LogEveryShare = Toggle("Log every share", draft.LogEveryShare);
+        draft.TestSelfShare = Toggle("Test self-share (non-combat)", draft.TestSelfShare);
+        draft.LogAllXp = Toggle("Log all XP", draft.LogAllXp);
+        if (state.CanLead && draft != saved && SettingsButton(ui, "Apply Sharing Settings"))
+            Send(new PartyRequest("sharing", PartyId: state.PartyId, SharingRevision: state.SharingRevision, Sharing: draft with { }));
+
+        bool Toggle(string label, bool value)
+        {
+            if (state.CanLead)
+                ui.Checkbox(label, ref value);
+            else
+                ui.TextWrapped($"{label}: {(value ? "On" : "Off")}");
+            return value;
         }
     }
 
