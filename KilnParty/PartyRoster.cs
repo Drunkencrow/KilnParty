@@ -77,6 +77,7 @@ internal sealed class PartyRoster
             return false;
 
         party.Leader = member;
+        party.SharingRevision++;
         return true;
     }
 

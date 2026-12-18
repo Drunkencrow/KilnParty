@@ -228,6 +228,7 @@ public sealed class KilnPartyTests
             HealthBarSettings.Luminance(color.R, color.G, color.B)) >= 4.5);
     }
 
+    [KilnTest]
     public void Progression_sharing_defaults_and_combat_award_deduplication()
     {
         var settings = new PartyProgressionSettings();
@@ -235,8 +236,35 @@ public sealed class KilnPartyTests
         Assert.True(PartyProgression.SharedCount(ExperienceSource.Combat, [1, 1, 1]) == 1);
         Assert.True(PartyProgression.SharedCount(ExperienceSource.Combat, [2, 1, 0]) == 2);
         Assert.True(PartyProgression.SharedCount(ExperienceSource.Mining, [2, 1]) == 3);
+        Assert.True(!PartyProgression.SharesSource(settings, PartyProgression.GrantSource(ExperienceSource.Combat)));
+        Assert.True(PartyProgression.RetryPayment(false, "busy", 1));
+        Assert.True(!PartyProgression.RetryPayment(true, "busy", 1));
+        Assert.True(!PartyProgression.RetryPayment(false, "busy", 4));
+        Assert.True(!PartyProgression.RetryPayment(false, "not_found", 1));
+        var solo = settings with { TestSelfShare = true };
+        Assert.True(PartyProgression.SelfTest(solo, ExperienceSource.Mining, 1));
+        Assert.True(!PartyProgression.SelfTest(solo, ExperienceSource.Mining, 2));
+        Assert.True(!PartyProgression.SelfTest(solo, ExperienceSource.Combat, 1));
+        Assert.True(!PartyProgression.SelfTest(solo with { ShareQuestXp = false }, ExperienceSource.Quest, 1));
+        foreach (var source in Enum.GetValues<ExperienceSource>())
+            Assert.True(!PartyProgression.SharesSource(settings with { ShareExperience = false }, source));
     }
 
+    [KilnTest]
+    public void Invitations_expire_or_dismiss_without_hiding_profile_errors()
+    {
+        var notices = new PartyNotifications();
+        notices.Add("invite", 1, 0, true);
+        Assert.True(notices.Visible(1, 9999).Length == 1);
+        Assert.True(notices.Visible(1, 10000).Length == 0);
+        notices.Add("invite", 1, 11000, true);
+        notices.Add("profile", 1, 11000, false);
+        notices.DismissInvites();
+        Assert.True(notices.Visible(1, 11001).Single() == "profile");
+        Assert.True(notices.Visible(2, 11002).Length == 0);
+    }
+
+    [KilnTest]
     public void Party_sharing_settings_are_leader_owned_and_versioned()
     {
         var roster = new PartyRoster();
@@ -261,7 +289,8 @@ public sealed class KilnPartyTests
         Assert.True(!roster.UpdateSharing(1, party.Id, 0, defaults));
         Assert.True(roster.Transfer(1, 2));
         Assert.True(!roster.UpdateSharing(1, party.Id, 1, defaults));
-        Assert.True(roster.UpdateSharing(2, party.Id, 1, defaults));
+        Assert.True(!roster.UpdateSharing(2, party.Id, 1, defaults));
+        Assert.True(roster.UpdateSharing(2, party.Id, 2, defaults));
     }
 
     private const string RedPng = "89504E470D0A1A0A0000000D4948445200000001000000010802000000907753DE0000000F494441547801010400FBFF00FF0000030101008D1DE5820000000049454E44AE426082";

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.2.21
+
+- Return Sharing Settings to Party Controls and remove the separate tab from the local 0.2.20 build.
+- Show invitations in the KilnParty overlay for ten seconds or until F9. Keep the invitation available to accept or cancel.
+- Request native XP feedback for shared combat awards without resharing the event. Wait up to two seconds for progression availability and retry explicit busy refusals up to three times.
+- Include the recipient, amount, source, attempt and result in payment diagnostics.
+
+## 0.2.20 (local only)
+
+- Move sharing to its own F9 Party Sharing tab. Keep Party Controls as the opening tab and allow leaders to discard pending edits.
+- Separate sharing requests from profile and party action throttling. Invalidate stale settings on leadership transfer.
+- Suppress mirrored knowledge XP even with sharing off when Kiln supports it. Restrict self-share testing to one-person parties.
+- Freeze delayed XP recipients at the first gain and prune queued XP and knowledge when a player leaves.
+
 ## 0.2.19
 
 - Add leader-only per-party Sharing Settings in F9 with read-only member views, verified leadership, and revision-checked live updates.

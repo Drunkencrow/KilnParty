@@ -4,31 +4,42 @@ namespace KilnParty;
 
 internal sealed class PartyNotifications
 {
-    private sealed record Notice(string Text, uint Session, long Expires);
-    private readonly Queue<Notice> _notices = new();
+    private sealed record Notice(string Text, uint Session, long Expires, bool Invite);
+    private readonly List<Notice> _notices = new();
 
-    internal void Show(string text, int seconds = 5)
+    internal void Show(string text) => Add(text, Client.ClientWorldSession, Environment.TickCount64, false);
+    internal void ShowInvite(string text) => Add(text, Client.ClientWorldSession, Environment.TickCount64, true);
+
+    internal void DismissInvites()
+    {
+        lock (_notices)
+            _notices.RemoveAll(n => n.Invite);
+    }
+
+    internal void Add(string text, uint session, long now, bool invite)
     {
         lock (_notices)
         {
             if (_notices.Count >= 8)
-                _notices.Dequeue();
-            _notices.Enqueue(new Notice(text, Client.ClientWorldSession, Environment.TickCount64 + seconds * 1000));
+                _notices.RemoveAt(0);
+            _notices.Add(new Notice(text, session, now + (invite ? 10000 : 5000), invite));
+        }
+    }
+
+    internal string[] Visible(uint session, long now)
+    {
+        lock (_notices)
+        {
+            if (_notices.Count == 0) return [];
+            _notices.RemoveAll(n => n.Expires <= now || n.Session != session);
+            return _notices.Select(n => n.Text).ToArray();
         }
     }
 
     internal void Draw(RenderFrameEvent frame, uint session, UiRect? hud)
     {
-        Notice[] visible;
-        lock (_notices)
-        {
-            long now = Environment.TickCount64;
-            while (_notices.TryPeek(out var first) && (first.Expires <= now || first.Session != session))
-                _notices.Dequeue();
-            if (_notices.Count == 0)
-                return;
-            visible = _notices.ToArray();
-        }
+        var visible = Visible(session, Environment.TickCount64);
+        if (visible.Length == 0) return;
 
         var draw = frame.Draw;
         float scale = Math.Min(PartyUiScale.ForOverlay(frame), Math.Min(frame.Width / 200, frame.Height / 90));
@@ -64,13 +75,11 @@ internal sealed class PartyNotifications
         Func<string, float> measure = text => draw.MeasureText(text, font).Width;
         foreach (var notice in visible.Reverse())
         {
-            if (notice.Session != session || notice.Expires <= Environment.TickCount64)
-                continue;
             float textWidth = width - 2 * padding;
             int maxLines = (int)((bottom - floor - 2 * padding) / lineHeight);
             if (maxLines < 1)
                 break;
-            var lines = PartyText.Wrap(notice.Text, textWidth, measure).Take(maxLines + 1).ToArray();
+            var lines = PartyText.Wrap(notice, textWidth, measure).Take(maxLines + 1).ToArray();
             if (lines.Length > maxLines)
             {
                 lines = lines[..maxLines];

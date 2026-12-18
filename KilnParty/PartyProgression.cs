@@ -36,6 +36,9 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
     private readonly List<KnowledgeBatch> _pending = [];
     private readonly List<ActiveGrant> _active = [];
     private readonly Dictionary<XpKey, XpBatch> _experience = [];
+    private sealed record Payment(Guid Party, ulong Account, EntityId Entity, ExperienceSource Source,
+        uint Amount, int Attempt, Task<ProgressionResult> Result);
+    private readonly List<Payment> _payments = [];
     private readonly Dictionary<uint, KnowledgeObjectInfo> _objects = [];
     private readonly Dictionary<uint, List<JournalQuest>> _quests = [];
     private bool _catalogReady;
@@ -90,7 +93,7 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
         if (settings.Log && settings.LogAllXp)
             log($"Party XP observed: {source.AccountId} received {gain.Amount} {gain.Source}.");
         if (gain.Withheld || gain.Amount == 0 || !CanShareSource(settings, gain.Source)
-            || (party.Members.Count < 2 && !settings.TestSelfShare))
+            || (party.Members.Count < 2 && !SelfTest(settings, gain.Source, party.Members.Count)))
             return;
         if (settings.Log && settings.LogEveryShare)
             log($"Party XP gain: {source.AccountId}, {gain.Amount} {gain.Source}.");
@@ -110,11 +113,15 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
                 ReadyAt = Environment.TickCount64 + (gain.Source == ExperienceSource.Quest ? 5000 : 0)
             };
             _experience.Add(key, batch);
+            // A delayed quest batch must not grow to include late joiners.
+            foreach (var member in OnlineMembers(party))
+                batch.Recipients.TryAdd(member.AccountId, member.Entity);
         }
         batch.Counts[source.AccountId] = batch.Counts.GetValueOrDefault(source.AccountId) + 1;
-        foreach (var member in OnlineMembers(party))
-            batch.Recipients.TryAdd(member.AccountId, member.Entity);
     }
+
+    internal static bool SelfTest(PartyProgressionSettings settings, ExperienceSource source, int members) =>
+        settings.TestSelfShare && members == 1 && source != ExperienceSource.Combat && SharesSource(settings, source);
 
     internal static bool SharesSource(PartyProgressionSettings settings, ExperienceSource source) =>
         settings.ShareExperience && source switch
@@ -144,6 +151,7 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
 
         var online = Players.All.Where(player => player.State == PlayerState.InGame && player.AccountId != 0)
             .ToDictionary(player => player.AccountId);
+        FinishPayments(online);
         foreach (var entry in _active.ToArray())
         {
             if (!StillTogether(entry.Audience, online) || !Enabled(entry.Quest, entry.Lore, entry.Discovery, roster.Find(entry.Audience.Recipient)!.Sharing))
@@ -182,7 +190,8 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
                 var grant = Knowledge.CatchUp(key.Audience.Entity, values, new KnowledgeCatchUpOptions
                 {
                     StartNow = true,
-                    SuppressExperience = settings.ShareExperience && Knowledge.ShareStatus is { GrantWithoutExperience: true }
+                    // Mirror progress only. Shared XP has its own switches and multiplier.
+                    SuppressExperience = Knowledge.ShareStatus is { GrantWithoutExperience: true }
                 });
                 _active.Add(new(key.Audience, grant, key.Quest, key.Lore, key.Discovery));
             }
@@ -205,9 +214,15 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
             if (key.Source == ExperienceSource.Quest && !settings.DoubleQuestXp && Environment.TickCount64 < batch.ReadyAt)
                 continue;
 
-            _experience.Remove(key);
             if (!Progression.Available || Progression.Status is not { Program: true })
+            {
+                if (Environment.TickCount64 - batch.ReadyAt < 2000)
+                    continue;
+                _experience.Remove(key);
+                if (settings.Log) log($"Party {key.Source} XP expired after waiting for Kiln progression ({key.Amount}, step {key.Step}).");
                 continue;
+            }
+            _experience.Remove(key);
             var counts = batch.Counts.Where(pair => roster.Find(pair.Key)?.Id == key.Party).Select(pair => pair.Value);
             int total = key.Source == ExperienceSource.Quest && !settings.DoubleQuestXp
                 ? counts.DefaultIfEmpty().Max() : SharedCount(key.Source, counts);
@@ -221,12 +236,12 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
                 if (key.Source == ExperienceSource.Quest && !settings.DoubleQuestXp
                     && HasQuestReward(player, key.Quest))
                     missing = 0;
-                if (settings.TestSelfShare && key.Source != ExperienceSource.Combat)
+                if (SelfTest(settings, key.Source, party.Members.Count))
                     missing += own;
 
                 uint amount = SharedAmount(key.Amount, Math.Max(0, missing), settings.Multiplier);
                 if (amount > 0)
-                    _ = PayExperience(entity, amount, key.Source, settings);
+                    PayExperience(key.Party, account, entity, amount, key.Source, settings, 1);
             }
         }
     }
@@ -250,19 +265,55 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
         source is ExperienceSource.Combat or ExperienceSource.Lore or ExperienceSource.Exploration
             ? counts.DefaultIfEmpty().Max() : counts.Sum();
 
-    private async Task PayExperience(EntityId entity, uint amount, ExperienceSource source, PartyProgressionSettings settings)
+    // Kiln reports its own grants back as gains. None is reserved here for
+    // display-only feedback and is never eligible for another share.
+    internal static ExperienceSource GrantSource(ExperienceSource source) =>
+        source == ExperienceSource.Combat ? ExperienceSource.None : source;
+
+    internal static bool RetryPayment(bool ok, string status, int attempt) =>
+        !ok && status == "busy" && attempt < 4;
+
+    private void PayExperience(Guid party, ulong account, EntityId entity, uint amount, ExperienceSource source,
+        PartyProgressionSettings settings, int attempt)
     {
         try
         {
-            var result = await Progression.AddExperience(entity, amount, source, sendEvent: false);
-            if (settings.Log && !result.Ok)
-                log($"Party experience sharing refused: {result.Reason}");
-            else if (settings.Log && (settings.LogEveryShare || settings.LogAllXp))
-                log($"Party experience paid: {entity}, {amount} {source}.");
+            bool announce = source == ExperienceSource.Combat && Progression.Status is { ExperienceEvents: true };
+            var result = Progression.AddExperience(entity, amount, GrantSource(source), sendEvent: announce);
+            _payments.Add(new(party, account, entity, source, amount, attempt, result));
         }
         catch (NotSupportedException ex)
         {
             if (settings.Log) log($"Party experience sharing unavailable: {ex.Message}");
+        }
+    }
+
+    private void FinishPayments(Dictionary<ulong, Player> online)
+    {
+        for (int i = _payments.Count - 1; i >= 0; i--)
+        {
+            var payment = _payments[i];
+            if (!payment.Result.IsCompleted) continue;
+            _payments.RemoveAt(i);
+            if (roster.Find(payment.Account) is not { } party || party.Id != payment.Party) continue;
+            var settings = party.Sharing;
+            if (!payment.Result.IsCompletedSuccessfully)
+            {
+                var error = payment.Result.Exception?.GetBaseException().Message ?? "canceled";
+                if (settings.Log) log($"Party XP request for {payment.Account} failed: {error}");
+                continue;
+            }
+            var result = payment.Result.GetAwaiter().GetResult();
+            if (RetryPayment(result.Ok, result.Status, payment.Attempt)
+                && CanShareSource(settings, payment.Source) && settings.Multiplier > 0
+                && online.TryGetValue(payment.Account, out var player) && player.Entity == payment.Entity)
+            {
+                PayExperience(payment.Party, payment.Account, payment.Entity, payment.Amount,
+                    payment.Source, settings, payment.Attempt + 1);
+                continue;
+            }
+            if (settings.Log && (!result.Ok || settings.LogEveryShare || settings.LogAllXp))
+                log($"Party XP {payment.Account}: {payment.Amount} {payment.Source}, attempt {payment.Attempt}, {result.Status} {result.Reason}");
         }
     }
 
@@ -330,6 +381,19 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
 
     internal void MembershipChanged()
     {
+        _payments.RemoveAll(p => roster.Find(p.Account)?.Id != p.Party);
+        // Remove queued work immediately, even if a member rejoins before the next tick.
+        _pending.RemoveAll(entry => roster.Find(entry.Audience.Sender)?.Id != entry.Audience.Party
+            || roster.Find(entry.Audience.Recipient)?.Id != entry.Audience.Party);
+        foreach (var (key, batch) in _experience.ToArray())
+        {
+            foreach (var account in batch.Recipients.Keys.Where(id => roster.Find(id)?.Id != key.Party).ToArray())
+                batch.Recipients.Remove(account);
+            foreach (var account in batch.Counts.Keys.Where(id => roster.Find(id)?.Id != key.Party).ToArray())
+                batch.Counts.Remove(account);
+            if (batch.Counts.Count == 0 || batch.Recipients.Count == 0)
+                _experience.Remove(key);
+        }
         foreach (var entry in _active.ToArray())
         {
             if (roster.Find(entry.Audience.Sender)?.Id == entry.Audience.Party
@@ -349,6 +413,7 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
         _active.Clear();
         _pending.Clear();
         _experience.Clear();
+        _payments.Clear();
         _objects.Clear();
         _quests.Clear();
         _catalogReady = false;

@@ -44,7 +44,7 @@ public sealed class KilnPartyMod : Mod
     private UiScreen? _screen;
     private PartyManagement? _management;
     private readonly Dictionary<ulong, int> _tokens = new();
-    private readonly Dictionary<(NetPeer Peer, bool View), long> _requestTime = new();
+    private readonly Dictionary<(NetPeer Peer, string Group), long> _requestTime = new();
     private int _lastToken;
     private long _nextRefresh;
     private string _partyName = "";
@@ -175,8 +175,8 @@ public sealed class KilnPartyMod : Mod
             return;
 
         long now = Environment.TickCount64;
-        var bucket = (context.Sender, request.Action == "view");
-        if (_requestTime.TryGetValue(bucket, out long last) && now - last < (bucket.Item2 ? 500 : 125))
+        var bucket = (context.Sender, request.Action is "view" or "sharing" ? request.Action : "party");
+        if (_requestTime.TryGetValue(bucket, out long last) && now - last < (bucket.Item2 == "view" ? 500 : 125))
             return;
         _requestTime[bucket] = now;
         if (request.Action == "set-profile")
@@ -349,7 +349,7 @@ public sealed class KilnPartyMod : Mod
     private void ReceiveInviteNotice(PartyInviteNotice notice, NetContext context)
     {
         if (context.Sender.IsServer && Ui.Available)
-            Hud.Toast($"{notice.Inviter} invited you to {notice.Party}. Press F9 to respond.");
+            _notifications.ShowInvite($"{notice.Inviter} invited you to {notice.Party}. Press F9 to respond.");
     }
 
     private static Player? FindCaller(CommandContext context) =>
@@ -546,7 +546,14 @@ public sealed class KilnPartyMod : Mod
                 var section = (SettingsSection)index;
                 if (ArtButton(ui, clip, SectionNames[index], $"section-{index}",
                     _section == section ? "button_selected" : "button_normal", ui.Cursor.AvailWidth, 48 * scale, scale))
+                {
+                    if (_section != section)
+                    {
+                        _confirmation = null;
+                        _result = null;
+                    }
                     _section = section;
+                }
             }
         });
 
@@ -749,7 +756,6 @@ public sealed class KilnPartyMod : Mod
         }
 
         DrawSharingSettings(ui, state);
-
         DrawSection(ui, "Current Party");
         if (state.Name is not null)
             ui.TextWrapped(state.Name);
@@ -812,8 +818,8 @@ public sealed class KilnPartyMod : Mod
 
         var draft = _sharingDraft;
         DrawSection(ui, "Sharing Settings");
-        if (!state.CanLead)
-            ui.TextWrapped("The party leader manages these settings.");
+        ui.TextWrapped(state.CanLead ? "Select Apply Sharing Settings below to update this party immediately."
+            : "The party leader manages these settings.");
 
         draft.ShareExperience = Toggle("Share XP", draft.ShareExperience);
         draft.ShareQuests = Toggle("Share quest progress", draft.ShareQuests);
@@ -838,11 +844,18 @@ public sealed class KilnPartyMod : Mod
         draft.AnnounceInChat = Toggle("Announce in chat", draft.AnnounceInChat);
         draft.Log = Toggle("Enable logging", draft.Log);
         draft.LogEveryShare = Toggle("Log every share", draft.LogEveryShare);
-        draft.TestSelfShare = Toggle("Test self-share (non-combat)", draft.TestSelfShare);
+        draft.TestSelfShare = Toggle("Test self-share (solo only)", draft.TestSelfShare);
         draft.LogAllXp = Toggle("Log all XP", draft.LogAllXp);
-        if (state.CanLead && draft != saved && SettingsButton(ui, "Apply Sharing Settings"))
-            Send(new PartyRequest("sharing", PartyId: state.PartyId, SharingRevision: state.SharingRevision, Sharing: draft with { }));
-
+        if (state.CanLead && draft != saved)
+        {
+            if (SettingsButton(ui, "Apply Sharing Settings"))
+            {
+                _result = null;
+                Send(new PartyRequest("sharing", PartyId: state.PartyId, SharingRevision: state.SharingRevision, Sharing: draft with { }));
+            }
+            if (SettingsButton(ui, "Discard Changes"))
+                _sharingDraft = null;
+        }
         bool Toggle(string label, bool value)
         {
             if (state.CanLead)
@@ -1244,6 +1257,7 @@ public sealed class KilnPartyMod : Mod
 
     private void ToggleManagement()
     {
+        _notifications.DismissInvites();
         if (_screen?.IsOpen == true)
         {
             SavePersonalProfile(_personalProfile.Icon, _displayNameInput, _personalProfile.Portrait);
@@ -1262,6 +1276,9 @@ public sealed class KilnPartyMod : Mod
         if (_screen is null || _screen.IsOpen || !PartyUiVisibility.AllowsUi(Ui.Screens.Current, Client.State))
             return;
         _section = SettingsSection.Party;
+        _notifications.DismissInvites();
+        _sharingDraft = null;
+        _result = null;
         _nextRefresh = 0;
         _openSelectedAvatarFolder = true;
         _displayNameInput = _personalProfile.Name;

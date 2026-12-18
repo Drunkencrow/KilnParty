@@ -1,5 +1,24 @@
 # KilnParty testing
 
+## 0.2.21
+
+Pending manual in-game testing.
+
+- [ ] Verify F9 opens Party Controls, sharing is inside that section and members see it read-only.
+- [ ] Time a ten-second invitation. Press F9 early on the next invite and confirm the toast clears and Accept and Cancel remain available.
+- [ ] Use two players below level cap. Enable Share XP, Share combat XP, Enable logging, Log all XP and Log every share at multiplier 1. Compare numerical XP before and after single kills near and far, switch killers and repeat after transferring leadership.
+- [ ] Check the server log for Party XP observed and Party XP gain. Compare each distant award to the recipient payment status. No combat gain means no reported amount to share. Confirm nearby awards are not duplicated and None events do not repeat.
+- [ ] Repeat with rapid kills and combat sharing off. Disable verbose logging after testing.
+
+## 0.2.20 (local only)
+
+Pending manual in-game testing.
+
+- [ ] Open F9 to Party Controls. Check Party Sharing without a party, as a member and as leader at different UI scales.
+- [ ] Change profile then apply sharing immediately. Check Discard Changes, reopening F9, transfer and stale edit rejection.
+- [ ] Disable Share XP while sharing books and discoveries. Verify no bonus XP on a server supporting suppressed grants.
+- [ ] Join or leave and rejoin during the five-second quest delay. Check no old reward arrives. Verify self-share only works solo.
+
 ## 0.2.19
 
 Pending manual in-game testing.
