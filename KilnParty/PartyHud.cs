@@ -9,6 +9,8 @@ internal static class PartyHud
     internal static void Draw(RenderFrameEvent frame, PartyUpdate view, UiRect bounds, float scale, bool preview,
         SurvivorPortraits portraits, HealthBarSettings.BarColors colors)
     {
+        // Native background draw layer: beneath Kiln windows/screens and toasts.
+        // The visibility policy additionally yields to input-capturing menus.
         var draw = preview ? frame.Draw : frame.PlayHud;
         float x = bounds.X;
         float y = bounds.Y;

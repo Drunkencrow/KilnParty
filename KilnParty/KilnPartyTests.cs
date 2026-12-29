@@ -85,6 +85,18 @@ public sealed class KilnPartyTests
         Assert.True(PartyUiVisibility.AllowsUi(gameplay, ClientState.Remote));
     }
 
+    [KilnTest]
+    public void Party_hud_yields_to_mod_menus_without_suppressing_placement_preview()
+    {
+        Assert.True(PartyUiVisibility.AllowsHud(true, false, false, false));
+        Assert.True(!PartyUiVisibility.AllowsHud(true, true, false, false));
+        Assert.True(!PartyUiVisibility.AllowsHud(true, false, true, false));
+        Assert.True(!PartyUiVisibility.AllowsHud(false, false, false, false));
+        Assert.True(PartyUiVisibility.AllowsHud(true, false, true, true));
+        Assert.True(!PartyUiVisibility.AllowsHud(true, true, true, true));
+        Assert.True(!PartyUiVisibility.AllowsHud(false, false, true, true));
+    }
+
     public void Centered_settings_keep_three_panels_and_safe_inventory_slots()
     {
         (float Width, float Height, float Scale)[] viewports =
@@ -251,17 +263,59 @@ public sealed class KilnPartyTests
     }
 
     [KilnTest]
-    public void Invitations_expire_or_dismiss_without_hiding_profile_errors()
+    public void Native_invite_toasts_are_deduplicated_and_revalidated_after_loading()
     {
-        var notices = new PartyNotifications();
-        notices.Add("invite", 1, 0, true);
-        Assert.True(notices.Visible(1, 9999).Length == 1);
-        Assert.True(notices.Visible(1, 10000).Length == 0);
-        notices.Add("invite", 1, 11000, true);
-        notices.Add("profile", 1, 11000, false);
-        notices.DismissInvites();
-        Assert.True(notices.Visible(1, 11001).Single() == "profile");
-        Assert.True(notices.Visible(2, 11002).Length == 0);
+        var notices = new PartyInviteToasts();
+        var invite = new PartyInviteNotice(Guid.NewGuid(), "Crow", 60_000);
+        Guid query = notices.BeginPoll(1, 0)!.Value;
+        Assert.True(notices.BeginPoll(1, 500) is null);
+        var response = new PartyInviteSnapshot(query, [invite, invite]);
+        var toast = notices.Receive(response, 1, 20).Single();
+        Assert.True(toast.Text == "Party Invitation\nCrow has invited you to join a party.\nPress F9 to accept or decline.");
+        Assert.True(toast.Seconds == 7);
+        Assert.True(notices.Receive(response, 1, 21).Length == 0);
+        query = notices.BeginPoll(1, 1000)!.Value;
+        Assert.True(notices.Receive(new PartyInviteSnapshot(query, [invite]), 1, 1010).Length == 0);
+        query = notices.BeginPoll(1, 2000)!.Value;
+        var second = invite with { Id = Guid.NewGuid() };
+        notices.Suspend();
+        Assert.True(notices.Receive(new PartyInviteSnapshot(query, [second]), 1, 3000).Length == 0);
+        query = notices.BeginPoll(1, 3000)!.Value;
+        Assert.True(notices.Receive(new PartyInviteSnapshot(query, [second with { RemainingMs = 10 }]), 1, 3010).Length == 0);
+        query = notices.BeginPoll(1, 4000)!.Value;
+        Assert.True(notices.Receive(new PartyInviteSnapshot(query, [second]), 2, 4010).Length == 0);
+        query = notices.BeginPoll(2, 4011)!.Value;
+        Assert.True(notices.Receive(new PartyInviteSnapshot(query, [second]), 2, 4020).Length == 1);
+    }
+
+    [KilnTest]
+    public void Toast_policy_allows_game_menus_but_not_loading()
+    {
+        var screen = new GameScreen(GameUiState.Play, HudScreen.InGame, ScreenKind.InGame, 0, null, 0, 1);
+        foreach (var kind in new[] { ScreenKind.InGame, ScreenKind.PauseMenu, ScreenKind.Inventory,
+            ScreenKind.Character, ScreenKind.Crafting, ScreenKind.SkillTree, ScreenKind.Map,
+            ScreenKind.Journal, ScreenKind.Other })
+            Assert.True(PartyInviteToasts.AllowsToasts(screen with { Kind = kind }, ClientState.Remote));
+        Assert.True(!PartyInviteToasts.AllowsToasts(screen with { Kind = ScreenKind.Loading }, ClientState.Remote));
+        Assert.True(!PartyInviteToasts.AllowsToasts(screen with { State = GameUiState.Load }, ClientState.Remote));
+        Assert.True(!PartyInviteToasts.AllowsToasts(screen with { Hud = HudScreen.NoUi }, ClientState.Remote));
+        Assert.True(!PartyInviteToasts.AllowsToasts(screen, ClientState.Menu));
+    }
+
+    [KilnTest]
+    public void Server_invitation_ids_are_unique_and_pending_only()
+    {
+        var roster = new PartyRoster();
+        Assert.True(roster.Create(1, "Party"));
+        Assert.True(roster.Invite(1, 2, 0));
+        var first = roster.InvitationsFor(2, 1).Single();
+        Assert.True(first.Id != Guid.Empty);
+        Assert.True(roster.Cancel(1, 2, 2));
+        Assert.True(!roster.InvitationsFor(2, 3).Any());
+        Assert.True(roster.Invite(1, 2, 4));
+        var second = roster.InvitationsFor(2, 5).Single();
+        Assert.True(second.Id != first.Id);
+        Assert.True(!roster.InvitationsFor(2, 60_004).Any());
     }
 
     [KilnTest]

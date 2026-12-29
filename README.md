@@ -4,9 +4,9 @@ KilnParty is an MMO-style party HUD and management window for Enshrouded. The de
 
 ## Install and open
 
-1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.21 targets Kiln 0.2.0-dev.33.11 and mod API 0.2.66. Update the client and dedicated server together. Replace the old party mod on both sides before joining. Import the published ZIP through the Kiln launcher to record which archive you installed, then refresh the update check.
+1. Upgrade both the server and each test client to the same KilnParty package. Version 0.2.23 targets Kiln 0.2.0-dev.33.11 and mod API 0.2.66. Update the client and dedicated server together. Replace the old party mod on both sides before joining. Import the matching ZIP or .kiln package through the Kiln launcher. Version 0.2.23 is a development source commit until a release is published.
 2. Press **F9** in game, or enter **/partydev gui** in Enshrouded text chat. F9 can be rebound in Kiln's Keys menu and works with server text chat disabled.
-3. Create a party, find a player under **Available Players**, and send an invitation. The recipient gets a KilnParty invite toast for 10 seconds or until F9 is pressed. Dismissing the toast keeps the invitation pending. F9 opens Party Controls and shows pending incoming invitations at the top with Accept and Cancel actions.
+3. Create a party, find a player under **Available Players**, and send an invitation. The recipient gets a native Kiln invitation toast for up to seven seconds, with the inviter's configured display name. The invitation remains pending until accepted, declined, canceled or expired. F9 opens Party Controls and shows pending incoming invitations at the top with Accept and Cancel actions.
 
 In **F9 → Personal Picture**, choose the icon beside your name. In **Your Profile**, save a custom display name of up to 30 characters. **Use Steam name** restores the default. The profile stays with your local Kiln profile and is shared with the party server when you connect.
 
@@ -32,7 +32,7 @@ The custom loader accepts non-interlaced, 8-bit RGB, RGBA, and grayscale PNGs up
 
 ## Accessibility and scaling
 
-F9’s **Accessibility** section previews and saves the local health bar color. Choose a preset or enter a custom `#RRGGBB` color. **Reset to Default** restores the original red. Health values use white text. Bright colors are darkened to meet a 4.5:1 contrast ratio. Overlay HUD and toast text use the Kiln overlay font because the native game text API applies its own colors and lacks matching text measurement. These settings apply only to your client.
+F9’s **Accessibility** section previews and saves the local health bar color. Choose a preset or enter a custom `#RRGGBB` color. **Reset to Default** restores the original red. Health values use white text. Bright colors are darkened to meet a 4.5:1 contrast ratio. The roster uses Kiln's background play-HUD drawing; native invitation toasts use Kiln's notification layer. The roster yields to the Kiln menu and input-capturing mod windows and returns when they close, while invitation toasts remain independent. These settings apply only to your client.
 
 F9 uses Kiln’s game look. That look inherits Enshrouded’s UI scale unless the player disables **Match the game’s UI scale** in Kiln. Pixel-drawn overlays read `UiGameLook.Scale` each frame and apply it once. The pinned runtime falls back to a viewport-derived scale when it cannot read the game setting. The HUD fits inside the viewport and retains its saved relative position. The pinned GUI has no dedicated color picker, so custom colors use a hex field.
 

@@ -1,5 +1,13 @@
 # KilnParty testing
 
+## 0.2.23 (pending manual in-game testing)
+
+- [ ] Open the Kiln menu, Creative, and other Kiln-managed mod screens/windows over the party roster. Verify the roster never obscures the menu and returns in its saved position when the menu closes.
+- [ ] Verify Move Party HUD still displays the preview, resize handle and hint; save with Escape and reopen the editor.
+- [ ] Repeat loading/fast travel tests and confirm roster suppression is unchanged.
+- [ ] Confirm native invitation toasts appear independently over supported menus; test valid, canceled and expired invites across loading, duplicate prevention, and accept/decline using matching client/server packages.
+- [ ] Third-party renderers outside Kiln's window/input capture API require separate testing; no universal z-order control is exposed.
+
 ## 0.2.21
 
 Pending manual in-game testing.
@@ -151,3 +159,4 @@ Pending manual in-game testing.
 - [ ] Verify Warden integration and durable party storage in a future implementation. Both are currently absent.
 
 The earlier 0.1.0 dedicated-server load and hot-reload results apply to that release. The local server stayed stopped during the 0.2.0 update.
+

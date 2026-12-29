@@ -8,11 +8,12 @@ public sealed record PartyUpdate(Guid Id, string Name, bool Full, PartyRow[] Row
 
 public sealed record PartyRequest(string Action, int Target = 0, string Name = "",
     PartyIcon Icon = PartyIcon.None, string? Portrait = null, Guid PartyId = default, int SharingRevision = 0,
-    PartyProgressionSettings? Sharing = null);
+    PartyProgressionSettings? Sharing = null, Guid InviteQuery = default);
 public sealed record PartyPerson(int Token, string Name, int? Level, bool Online, bool Leader, bool IsYou,
     PartyIcon Icon = PartyIcon.None, string? Portrait = null);
 public sealed record PartyInvitation(PartyPerson Other, bool Incoming);
-public sealed record PartyInviteNotice(string Inviter, string Party);
+public sealed record PartyInviteNotice(Guid Id, string Inviter, long RemainingMs);
+public sealed record PartyInviteSnapshot(Guid Query, PartyInviteNotice[] Invitations);
 public sealed record PartyManagement(string? Name, bool CanLead, PartyPerson[] Members,
     PartyPerson[] Available, PartyInvitation[] Invitations, string YourLabel, string? Result = null, bool Open = false,
     PartyIcon PersonalIcon = PartyIcon.None,
@@ -66,7 +67,7 @@ public sealed class KilnPartyMod : Mod
     private bool _openSelectedAvatarFolder = true;
     private HealthBarSettings? _healthBars;
     private string? _customFolderError;
-    private readonly PartyNotifications _notifications = new();
+    private readonly PartyInviteToasts _inviteToasts = new();
 
     public override void OnLoad()
     {
@@ -77,11 +78,11 @@ public sealed class KilnPartyMod : Mod
             return;
         }
 
-        _channel = Network.Channel("kiln-party:roster", version: "4")
+        _channel = Network.Channel("kiln-party:roster", version: "5")
             .RegisterJson<PartyUpdate>(Receive, NetDirection.ToClient)
             .RegisterJson<PartyRequest>(HandleRequest, NetDirection.ToServer)
             .RegisterJson<PartyManagement>(ReceiveManagement, NetDirection.ToClient)
-            .RegisterJson<PartyInviteNotice>(ReceiveInviteNotice, NetDirection.ToClient);
+            .RegisterJson<PartyInviteSnapshot>(ReceiveInviteSnapshot, NetDirection.ToClient);
         if (!Client.IsClient)
         {
             _sharingDefaults = Config.Register<PartyProgressionSettings>(ConfigKind.Server);
@@ -175,10 +176,23 @@ public sealed class KilnPartyMod : Mod
             return;
 
         long now = Environment.TickCount64;
-        var bucket = (context.Sender, request.Action is "view" or "sharing" ? request.Action : "party");
-        if (_requestTime.TryGetValue(bucket, out long last) && now - last < (bucket.Item2 == "view" ? 500 : 125))
+        var bucket = (context.Sender, request.Action is "view" or "sharing" or "invite-notices" ? request.Action : "party");
+        if (_requestTime.TryGetValue(bucket, out long last) && now - last < (bucket.Item2 is "view" or "invite-notices" ? 500 : 125))
             return;
         _requestTime[bucket] = now;
+        if (request.Action == "invite-notices")
+        {
+            if (request.InviteQuery != Guid.Empty)
+            {
+                var notices = _roster.InvitationsFor(player.AccountId, now)
+                    .Where(i => i.Recipient == player.AccountId)
+                    .Select(i => new PartyInviteNotice(i.Id,
+                        DisplayName(i.Sender, Players.All.FirstOrDefault(p => p.AccountId == i.Sender)),
+                        i.Expires - now)).ToArray();
+                _channel.SendTo(context.Sender, new PartyInviteSnapshot(request.InviteQuery, notices));
+            }
+            return;
+        }
         if (request.Action == "set-profile")
         {
             if (TryNormalizeProfile(request.Icon, request.Name, request.Portrait, out var profile))
@@ -289,8 +303,6 @@ public sealed class KilnPartyMod : Mod
         };
         if (!success)
             return "Party action refused. Check membership, leadership, player availability, or invitation expiry.";
-        if (action == "invite" && _roster.Find(actor) is { } party)
-            NotifyInvite(actor, target, party.Name);
         _progression?.MembershipChanged();
         if (action is "create" or "accept")
             AnnounceSharing(actor);
@@ -329,27 +341,30 @@ public sealed class KilnPartyMod : Mod
             _ = Chat.Tell(member.Entity, $"KilnParty: {status}");
     }
 
-    private void NotifyInvite(ulong actor, ulong target, string party)
+    private void PollInviteNotices(GameScreen screen, long now)
     {
-        if (_channel is null || !Capabilities.Is("kiln.players"))
+        if (!Ui.Available || !Network.ServerHasKiln || !PartyInviteToasts.AllowsToasts(screen, Client.State))
+        {
+            _inviteToasts.Suspend();
             return;
+        }
 
-        var players = Players.All;
-        var recipient = players.FirstOrDefault(p => p.AccountId == target && p.State == PlayerState.InGame);
-        if (recipient is null)
-            return;
-        var peer = Network.Peers.FirstOrDefault(p => p.State == NetPeerState.Ready && p.Player == recipient.Entity);
-        if (peer is null)
-            return;
-
-        var inviter = players.FirstOrDefault(p => p.AccountId == actor);
-        _channel.SendTo(peer, new PartyInviteNotice(DisplayName(actor, inviter), party));
+        // The server roster is the queue: query only when the answer can be shown.
+        if (_inviteToasts.BeginPoll(Client.ClientWorldSession, now) is { } query)
+            _channel?.SendToServer(new PartyRequest("invite-notices", InviteQuery: query));
     }
 
-    private void ReceiveInviteNotice(PartyInviteNotice notice, NetContext context)
+    private void ReceiveInviteSnapshot(PartyInviteSnapshot snapshot, NetContext context)
     {
-        if (context.Sender.IsServer && Ui.Available)
-            _notifications.ShowInvite($"{notice.Inviter} invited you to {notice.Party}. Press F9 to respond.");
+        if (!context.Sender.IsServer || !Ui.Available)
+            return;
+        if (!Network.ServerHasKiln || !PartyInviteToasts.AllowsToasts(Ui.Screens.Current, Client.State))
+        {
+            _inviteToasts.Suspend();
+            return;
+        }
+        foreach (var toast in _inviteToasts.Receive(snapshot, Client.ClientWorldSession, Environment.TickCount64))
+            Hud.Toast(toast.Text, ToastKind.Info, seconds: toast.Seconds);
     }
 
     private static Player? FindCaller(CommandContext context) =>
@@ -465,6 +480,7 @@ public sealed class KilnPartyMod : Mod
     private void ClearDisconnectedView(in TickInfo tick)
     {
         var screen = Ui.Available ? Ui.Screens.Current : GameScreen.None;
+        PollInviteNotices(screen, Environment.TickCount64);
         if (screen is { State: GameUiState.Load } or { Kind: ScreenKind.Loading }
             or { State: GameUiState.Play, Hud: HudScreen.NoUi })
             return;
@@ -1228,7 +1244,7 @@ public sealed class KilnPartyMod : Mod
     {
         if (!TryNormalizeProfile(icon, name, portrait, out var profile))
         {
-            _notifications.Show("Use a display name of up to 30 characters with no control characters.");
+            if (Ui.Available) Hud.Toast("Use a display name of up to 30 characters with no control characters.", ToastKind.Warning);
             return;
         }
         try
@@ -1243,7 +1259,7 @@ public sealed class KilnPartyMod : Mod
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _notifications.Show("Couldn't save your profile.");
+            if (Ui.Available) Hud.Toast("Couldn't save your profile.", ToastKind.Error);
         }
     }
 
@@ -1257,7 +1273,6 @@ public sealed class KilnPartyMod : Mod
 
     private void ToggleManagement()
     {
-        _notifications.DismissInvites();
         if (_screen?.IsOpen == true)
         {
             SavePersonalProfile(_personalProfile.Icon, _displayNameInput, _personalProfile.Portrait);
@@ -1276,7 +1291,6 @@ public sealed class KilnPartyMod : Mod
         if (_screen is null || _screen.IsOpen || !PartyUiVisibility.AllowsUi(Ui.Screens.Current, Client.State))
             return;
         _section = SettingsSection.Party;
-        _notifications.DismissInvites();
         _sharingDraft = null;
         _result = null;
         _nextRefresh = 0;
@@ -1287,6 +1301,8 @@ public sealed class KilnPartyMod : Mod
 
     private void OnScreenChanged(GameScreen previous, GameScreen current)
     {
+        if (!PartyInviteToasts.AllowsToasts(current, Client.State))
+            _inviteToasts.Suspend();
         if (!PartyUiVisibility.AllowsUi(current, Client.State))
             SuspendPartyUi();
     }
@@ -1314,9 +1330,7 @@ public sealed class KilnPartyMod : Mod
         }
 
         bool inWorld = Network.ServerHasKiln && Volatile.Read(ref _viewSession) == Client.ClientWorldSession;
-        var hud = _healthBars is not null && _screen?.IsOpen != true
-            ? _placement?.Draw(frame, inWorld ? Volatile.Read(ref _view) : null, _healthBars.Colors)
-            : null;
-        _notifications.Draw(frame, Client.ClientWorldSession, hud);
+        if (_healthBars is not null && _screen?.IsOpen != true)
+            _placement?.Draw(frame, inWorld ? Volatile.Read(ref _view) : null, _healthBars.Colors);
     }
 }

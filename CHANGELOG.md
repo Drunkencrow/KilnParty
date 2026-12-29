@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.2.23
+
+- Keep the party roster on Kiln's native background play-HUD layer. Suppress it while the Kiln menu or an input-capturing mod screen/window is open, so the HUD cannot obscure those menus; restore it when the menu closes.
+- Preserve the move/resize preview when its own screen captures input, and keep loading suppression and native invitation toasts independent of roster visibility.
+- Native rendering places the roster under Kiln-managed windows; arbitrary third-party rendering outside Kiln's UI is not controllable through the supported API. Actual client layering needs live verification.
+
+## 0.2.22 (local only)
+
+- Restore native Kiln `Hud.Toast` for party invitations and profile warnings/errors; remove KilnParty's custom notification renderer.
+- Use the configured inviter display name and native multiline title/body; keep notifications independent of party HUD rendering and menu focus.
+- Fetch current pending invitations from the server once per second during playable client sessions; revalidate after loading, reject stale responses and deduplicate per invitation ID.
+- Preserve party management, consent, permissions, and loading HUD suppression. Network channel version 5 requires matching client/server builds.
+- Installed runtime dev.33.42 / API 0.2.82 confirms `Hud.Toast(string, ToastKind, double)`; the API has no exposed toast z-order, dismissal or focus options. Menu coverage needs a live client check.
+
 ## 0.2.21
 
 - Return Sharing Settings to Party Controls and remove the separate tab from the local 0.2.20 build.
@@ -146,3 +160,4 @@
 - Scaffolded the mod from the official Kiln code-mod template and set up a matching local toolchain and dedicated server.
 - Added an in-memory server roster, initial HUD, and temporary commands.
 - Verified dedicated-server loading, hot reload, and three server-side tests.
+

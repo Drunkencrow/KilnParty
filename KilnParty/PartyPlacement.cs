@@ -119,7 +119,8 @@ internal sealed class PartyPlacement : IDisposable
     public UiRect? Draw(RenderFrameEvent frame, PartyUpdate? party, HealthBarSettings.BarColors colors)
     {
         bool editing = _screen?.IsOpen == true;
-        if (!frame.PlayHudShown || (!editing && party is null))
+        if (!PartyUiVisibility.AllowsHud(frame.PlayHudShown, frame.MenuOpen, frame.Capturing, editing)
+            || (!editing && party is null))
             return null;
 
         var view = party ?? Preview;

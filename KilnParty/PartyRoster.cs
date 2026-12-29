@@ -12,7 +12,7 @@ internal sealed class PartyRoster
         public int SharingRevision { get; set; }
     }
 
-    internal sealed record Invitation(ulong Sender, ulong Recipient, Guid Party, long Expires);
+    internal sealed record Invitation(ulong Sender, ulong Recipient, Guid Party, long Expires, Guid Id);
 
     private readonly Dictionary<ulong, Party> _memberships = new();
     private readonly Dictionary<(ulong Sender, ulong Recipient), Invitation> _invitations = new();
@@ -101,7 +101,7 @@ internal sealed class PartyRoster
             _invitations.Values.Any(i => i.Party == party.Id && i.Recipient == recipient))
             return false;
 
-        return _invitations.TryAdd((actor, recipient), new Invitation(actor, recipient, party.Id, now + 60_000));
+        return _invitations.TryAdd((actor, recipient), new Invitation(actor, recipient, party.Id, now + 60_000, Guid.NewGuid()));
     }
 
     public bool Respond(ulong recipient, ulong sender, bool accept, long now)
