@@ -12,6 +12,7 @@ internal static class PartyUiVisibility
     // PlayHud draws underneath Kiln windows. Also yield to interactive mod
     // screens, including those that cover the scene with a custom overlay.
     // Our own placement screen captures input, so its preview is the exception.
-    internal static bool AllowsHud(bool playHudShown, bool kilnMenuOpen, bool capturing, bool editing) =>
-        playHudShown && !kilnMenuOpen && (!capturing || editing);
+    internal static bool AllowsHud(bool playHudShown, bool kilnMenuOpen, bool capturing, bool editing,
+        bool manuallyHidden = false) =>
+        playHudShown && !kilnMenuOpen && (editing || (!capturing && !manuallyHidden));
 }

@@ -112,6 +112,7 @@ public sealed class KilnPartyMod : Mod
                     });
 #pragma warning restore KILNX033
                 KeyBindings.Register("kiln-party.gui", "F9", ToggleManagement, "Open party management", "KilnParty");
+                KeyBindings.Register("kiln-party.hud.toggle", "Ctrl+F9", TogglePartyHud, "Hide/show party HUD", "KilnParty");
                 Ui.Screens.Changed += OnScreenChanged;
             }
         }
@@ -1269,6 +1270,12 @@ public sealed class KilnPartyMod : Mod
         string leader = person.Leader ? " · Leader" : "";
         string status = person.Online ? " · Online" : " · Offline";
         return $"{person.Name}{level}{leader}{status}";
+    }
+
+    private void TogglePartyHud()
+    {
+        if (Client.State is ClientState.Hosting or ClientState.Remote)
+            _placement?.ToggleHud();
     }
 
     private void ToggleManagement()

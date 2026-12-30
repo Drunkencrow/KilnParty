@@ -97,6 +97,17 @@ public sealed class KilnPartyTests
         Assert.True(!PartyUiVisibility.AllowsHud(false, false, true, true));
     }
 
+    [KilnTest]
+    public void Manual_hud_toggle_preserves_preview_and_menu_suppression()
+    {
+        Assert.True(!PartyUiVisibility.AllowsHud(true, false, false, false, manuallyHidden: true));
+        Assert.True(PartyUiVisibility.AllowsHud(true, false, false, false, manuallyHidden: false));
+        Assert.True(PartyUiVisibility.AllowsHud(true, false, true, true, manuallyHidden: true));
+        Assert.True(!PartyUiVisibility.AllowsHud(false, false, false, false, manuallyHidden: false));
+        Assert.True(!PartyUiVisibility.AllowsHud(true, true, false, false, manuallyHidden: false));
+        Assert.True(!PartyUiVisibility.AllowsHud(true, false, true, false, manuallyHidden: false));
+    }
+
     public void Centered_settings_keep_three_panels_and_safe_inventory_slots()
     {
         (float Width, float Height, float Scale)[] viewports =

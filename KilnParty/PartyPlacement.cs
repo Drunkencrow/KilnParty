@@ -10,10 +10,12 @@ internal sealed class PartyPlacement : IDisposable
     private static readonly string[] SizeLabels = ["Small (75%)", "Medium (100%)", "Large (125%)", "Extra Large (150%)", "Custom"];
     private static readonly float[] Presets = [.75f, 1, 1.25f, 1.5f];
     private bool _resizing;
+    private bool _manuallyHidden;
     private float _baseScale;
     private float _logicalHeight;
     private Vector2 _resizeOrigin;
     internal float Size => _saved?.Size ?? 1;
+    internal void ToggleHud() => Volatile.Write(ref _manuallyHidden, !Volatile.Read(ref _manuallyHidden));
     private static readonly PartyUpdate Preview = new(Guid.Empty, "Party preview", true,
         [new PartyRow(0, "Party leader", 12, 212, 250, true, true),
          new PartyRow(1, "Party member", 10, 126, 200, false, true)]);
@@ -119,7 +121,8 @@ internal sealed class PartyPlacement : IDisposable
     public UiRect? Draw(RenderFrameEvent frame, PartyUpdate? party, HealthBarSettings.BarColors colors)
     {
         bool editing = _screen?.IsOpen == true;
-        if (!PartyUiVisibility.AllowsHud(frame.PlayHudShown, frame.MenuOpen, frame.Capturing, editing)
+        if (!PartyUiVisibility.AllowsHud(frame.PlayHudShown, frame.MenuOpen, frame.Capturing, editing,
+                Volatile.Read(ref _manuallyHidden))
             || (!editing && party is null))
             return null;
 

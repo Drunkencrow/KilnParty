@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.2.24 (local only)
+
+- Add a rebindable Ctrl+F9 shortcut to hide or restore the party HUD for the current mod session without changing its saved position or size.
+- Keep F9 management, native invitation toasts, automatic menu/loading suppression, and the HUD placement preview independent of manual visibility.
+
 ## 0.2.23
 
 - Keep the party roster on Kiln's native background play-HUD layer. Suppress it while the Kiln menu or an input-capturing mod screen/window is open, so the HUD cannot obscure those menus; restore it when the menu closes.

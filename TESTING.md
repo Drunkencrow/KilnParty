@@ -1,5 +1,11 @@
 # KilnParty testing
 
+## 0.2.24 (pending manual in-game testing)
+
+- [ ] Press Ctrl+F9 in gameplay before opening Greeneye's Autoloot (Shift+L), then close the external menu and press Ctrl+F9 again. Confirm the HUD restores its exact saved position and size.
+- [ ] While hidden, open F9, confirm management and invitation toasts still work, and confirm Move Party HUD displays its preview. Closing the placement editor must not unhide the normal roster.
+- [ ] Verify plain F9 remains distinct, the shortcut is rebindable in Kiln Keys, and loading/menu suppression still applies.
+
 ## 0.2.23 (pending manual in-game testing)
 
 - [ ] Open the Kiln menu, Creative, and other Kiln-managed mod screens/windows over the party roster. Verify the roster never obscures the menu and returns in its saved position when the menu closes.
