@@ -204,6 +204,54 @@ public sealed class KilnPartyTests
             && labels[^1].Color.Equals(new Color(255, 255, 255)));
     }
 
+    [KilnTest]
+    public void Confirmations_require_the_same_party_leader_and_member()
+    {
+        var id = Guid.NewGuid();
+        var state = new PartyManagement("Party", true, [new(7, "Member", null, true, false, false)], [], [], "Me", PartyId: id);
+        foreach (string action in new[] { "remove", "disband" })
+        {
+            var request = new PartyRequest(action, 7, PartyId: id);
+            Assert.True(KilnPartyMod.IsCurrent(request, state));
+            Assert.True(!KilnPartyMod.MatchesParty(request, null));
+            Assert.True(!KilnPartyMod.IsCurrent(request, state with { PartyId = Guid.NewGuid() }));
+            Assert.True(!KilnPartyMod.IsCurrent(request, state with { CanLead = false }));
+            Assert.True(!KilnPartyMod.IsCurrent(request with { PartyId = default }, state));
+            if (action == "remove")
+                Assert.True(!KilnPartyMod.IsCurrent(request, state with { Members = [] }));
+        }
+    }
+
+    [KilnTest]
+    public void Only_empty_progression_queues_are_idle()
+    {
+        Assert.True(!PartyProgression.HasWork(0, 0, 0, 0));
+        Assert.True(PartyProgression.HasWork(1, 0, 0, 0));
+        Assert.True(PartyProgression.HasWork(0, 1, 0, 0));
+        Assert.True(PartyProgression.HasWork(0, 0, 1, 0));
+        Assert.True(PartyProgression.HasWork(0, 0, 0, 1));
+    }
+
+    public void Failed_avatar_scan_retains_catalog_and_can_retry()
+    {
+        int errors = 0;
+        using var avatars = new OfflineAvatarFiles(_ => errors++);
+        avatars.Add("one.png", RedPng);
+        avatars.Refresh();
+        string path = avatars.Custom.DirectoryPath;
+        Directory.Move(path, path + ".old");
+        File.WriteAllText(path, "blocked");
+        var scan = avatars.Custom.Refresh();
+        Assert.True(SpinWait.SpinUntil(() => scan.IsCompleted, 5000));
+        Assert.True(!avatars.Custom.ApplyRefresh());
+        Assert.True(!avatars.Custom.ApplyRefresh() && errors == 1);
+        Assert.True(avatars.Custom.Contains(CustomAvatars.Id(Convert.FromHexString(RedPng))));
+        File.Delete(path);
+        avatars.Add("two.png", BluePng);
+        avatars.Refresh();
+        Assert.True(avatars.Custom.Contains(CustomAvatars.Id(Convert.FromHexString(BluePng))));
+    }
+
     // These use temporary client files and run only in the offline harness.
     public void Custom_avatars_match_bytes_across_names_and_folders()
     {
@@ -306,11 +354,11 @@ public sealed class KilnPartyTests
         foreach (var kind in new[] { ScreenKind.InGame, ScreenKind.PauseMenu, ScreenKind.Inventory,
             ScreenKind.Character, ScreenKind.Crafting, ScreenKind.SkillTree, ScreenKind.Map,
             ScreenKind.Journal, ScreenKind.Other })
-            Assert.True(PartyInviteToasts.AllowsToasts(screen with { Kind = kind }, ClientState.Remote));
-        Assert.True(!PartyInviteToasts.AllowsToasts(screen with { Kind = ScreenKind.Loading }, ClientState.Remote));
-        Assert.True(!PartyInviteToasts.AllowsToasts(screen with { State = GameUiState.Load }, ClientState.Remote));
-        Assert.True(!PartyInviteToasts.AllowsToasts(screen with { Hud = HudScreen.NoUi }, ClientState.Remote));
-        Assert.True(!PartyInviteToasts.AllowsToasts(screen, ClientState.Menu));
+            Assert.True(PartyUiVisibility.AllowsUi(screen with { Kind = kind }, ClientState.Remote));
+        Assert.True(!PartyUiVisibility.AllowsUi(screen with { Kind = ScreenKind.Loading }, ClientState.Remote));
+        Assert.True(!PartyUiVisibility.AllowsUi(screen with { State = GameUiState.Load }, ClientState.Remote));
+        Assert.True(!PartyUiVisibility.AllowsUi(screen with { Hud = HudScreen.NoUi }, ClientState.Remote));
+        Assert.True(!PartyUiVisibility.AllowsUi(screen, ClientState.Menu));
     }
 
     [KilnTest]
@@ -366,7 +414,7 @@ public sealed class KilnPartyTests
         private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("kilnparty-avatar-test-");
         internal CustomAvatars Custom { get; }
 
-        internal OfflineAvatarFiles() => Custom = new(_root.FullName);
+        internal OfflineAvatarFiles(Action<string>? log = null) => Custom = new(_root.FullName, log);
 
         internal void Add(string relative, string bytes)
         {

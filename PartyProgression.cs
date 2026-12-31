@@ -141,14 +141,22 @@ internal sealed class PartyProgression(PartyRoster roster, Action<string> log)
         return !mirrorPaysXp || Knowledge.ShareStatus is { GrantWithoutExperience: true };
     }
 
+    internal static bool HasWork(int payments, int grants, int knowledge, int experience) =>
+        payments != 0 || grants != 0 || knowledge != 0 || experience != 0;
+
     internal void Tick(ulong step)
     {
         if (step < _lastStep)
             Reset();
         _lastStep = step;
-        if (!Players.Available)
+        if (!HasWork(_payments.Count, _active.Count, _pending.Count, _experience.Count))
             return;
+        if (Players.Available)
+            ProcessPending(step);
+    }
 
+    private void ProcessPending(ulong step)
+    {
         var online = Players.All.Where(player => player.State == PlayerState.InGame && player.AccountId != 0)
             .ToDictionary(player => player.AccountId);
         FinishPayments(online);

@@ -13,8 +13,6 @@ public enum PartyIcon
 
 internal static class PartyIcons
 {
-    internal static readonly PartyIcon[] Choices = Enum.GetValues<PartyIcon>();
-
     internal static PartyIcon Fallback(PartyIcon icon, string? portrait) =>
         portrait is null ? icon : PartyIcon.None;
 

@@ -9,7 +9,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);.kilnparty-tools/**;Outputs/**;bin/**;obj/**</DefaultItemExcludes>
     <KilnModId>kiln-party</KilnModId>
     <KilnModName>KilnParty</KilnModName>
-    <Version>0.2.24</Version>
+    <Version>0.2.25</Version>
     <Description>Server-managed parties and a live party HUD.</Description>
     <KilnSide>both</KilnSide>
     <KilnClients>mod</KilnClients>

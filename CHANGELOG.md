@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-## 0.2.24 (local only)
+### 0.2.25
+
+- Bind F9 removal and disband confirmations to the current party. Update clients and server together.
+- Keep the last avatar catalog after a failed scan and allow a manual retry.
+- Skip idle progression scans, share play-state checks and remove unused icon and wrapping helpers.
+
+## 0.2.24
 
 - Add a rebindable Ctrl+F9 shortcut to hide or restore the party HUD for the current mod session without changing its saved position or size.
 - Keep F9 management, native invitation toasts, automatic menu/loading suppression, and the HUD placement preview independent of manual visibility.

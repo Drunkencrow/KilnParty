@@ -6,7 +6,7 @@ using Kiln;
 
 namespace KilnParty;
 
-internal sealed class CustomAvatars(string dataDirectory) : IDisposable
+internal sealed class CustomAvatars(string dataDirectory, Action<string>? log = null) : IDisposable
 {
     private const string Prefix = "custom-";
     private const int MaxBytes = 2 * 1024 * 1024;
@@ -39,11 +39,17 @@ internal sealed class CustomAvatars(string dataDirectory) : IDisposable
 
     internal bool ApplyRefresh()
     {
-        if (_pending is not { IsCompletedSuccessfully: true })
+        if (_pending is not { IsCompleted: true } pending)
             return false;
 
-        var scan = _pending.Result;
         _pending = null;
+        if (!pending.IsCompletedSuccessfully)
+        {
+            Status = "Avatar scan failed. Refresh to retry.";
+            log?.Invoke($"{Status} {pending.Exception?.GetBaseException().Message ?? "Canceled"}");
+            return false;
+        }
+        var scan = pending.Result;
         foreach (string id in _images.Keys.ToArray())
         {
             if (!scan.Files.ContainsKey(id) || _images[id] is null)
@@ -102,38 +108,31 @@ internal sealed class CustomAvatars(string dataDirectory) : IDisposable
         var folder = new SurvivorPortraits.AvatarFolder("Custom Avatars");
         int skipped = 0;
         int examined = 0;
-        try
+        EnsureDirectory();
+        var options = new EnumerationOptions
         {
-            EnsureDirectory();
-            var options = new EnumerationOptions
+            RecurseSubdirectories = true,
+            MaxRecursionDepth = 12,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint
+        };
+        foreach (string path in Directory.EnumerateFiles(DirectoryPath, "*", options))
+        {
+            if (++examined > 256 || files.Count == MaxImages)
+                return new(files, folder, $"Loaded {files.Count} custom avatars. Scan limit reached.");
+            if (!Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase)
+                || ReadPng(path) is not { } bytes)
             {
-                RecurseSubdirectories = true,
-                MaxRecursionDepth = 12,
-                IgnoreInaccessible = true,
-                AttributesToSkip = FileAttributes.ReparsePoint
-            };
-            foreach (string path in Directory.EnumerateFiles(DirectoryPath, "*", options))
-            {
-                if (++examined > 256 || files.Count == MaxImages)
-                    return new(files, folder, $"Loaded {files.Count} custom avatars. Scan limit reached.");
-                if (!Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase)
-                    || ReadPng(path) is not { } bytes)
-                {
-                    skipped++;
-                    continue;
-                }
-
-                string id = Id(bytes);
-                if (!files.TryAdd(id, path))
-                    continue;
-                string relative = Path.GetRelativePath(DirectoryPath, path);
-                string? category = Path.GetDirectoryName(relative)?.Replace(Path.DirectorySeparatorChar, '/');
-                folder.Add(new(id, Path.GetFileNameWithoutExtension(relative), Folder: category));
+                skipped++;
+                continue;
             }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return new(files, folder, "Could not read all files in the custom avatar folder.");
+
+            string id = Id(bytes);
+            if (!files.TryAdd(id, path))
+                continue;
+            string relative = Path.GetRelativePath(DirectoryPath, path);
+            string? category = Path.GetDirectoryName(relative)?.Replace(Path.DirectorySeparatorChar, '/');
+            folder.Add(new(id, Path.GetFileNameWithoutExtension(relative), Folder: category));
         }
 
         return new(files, folder, $"Available custom avatars: {files.Count}. Unsupported or invalid files: {skipped}.");

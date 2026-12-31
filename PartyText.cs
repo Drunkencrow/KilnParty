@@ -45,15 +45,4 @@ internal static class PartyText
         return (value[..end], value[end..].TrimStart());
     }
 
-    internal static IEnumerable<string> Wrap(string value, float width, Func<string, float> measure)
-    {
-        while (value.Length > 0)
-        {
-            var (line, remaining) = TakeLine(value, width, measure);
-            if (line.Length == 0)
-                yield break;
-            yield return line;
-            value = remaining;
-        }
-    }
 }

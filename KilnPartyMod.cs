@@ -96,7 +96,7 @@ public sealed class KilnPartyMod : Mod
             _profileFile = Path.Combine(Context.DataDirectory, "personal-profile.json");
             LoadPersonalProfile();
             _survivorFolder = _portraits.CreateFolders();
-            _portraits.Custom = new CustomAvatars(Context.DataDirectory);
+            _portraits.Custom = new CustomAvatars(Context.DataDirectory, message => Log.Info(message));
             _ = _portraits.Custom.Refresh();
             _healthBars = new HealthBarSettings(Context.DataDirectory);
             Client.Tick += ClearDisconnectedView;
@@ -211,6 +211,8 @@ public sealed class KilnPartyMod : Mod
         string? result = request.Action switch
         {
             "view" => null,
+            "remove" or "disband" when !MatchesParty(request, _roster.Find(player.AccountId)?.Id)
+                => "Party changed. Please try again.",
             "sharing" => UpdateSharing(player.AccountId, request),
             "create" or "invite" or "accept" or "decline" or "cancel" or "leave" or "remove" or "transfer" or "disband"
                 => Apply(player.AccountId, request.Action, target, request.Name ?? "",
@@ -271,10 +273,19 @@ public sealed class KilnPartyMod : Mod
             _result = state.Result;
         _iconSession = Client.ClientWorldSession;
         _confirmedProfile = new PlayerProfile(state.PersonalIcon, state.PersonalName, state.PersonalPortrait);
+        if (_confirmation is { } pending && !IsCurrent(pending, state))
+            _confirmation = null;
         Volatile.Write(ref _management, state);
         if (state.Open)
             ShowManagement();
     }
+
+    internal static bool MatchesParty(PartyRequest request, Guid? partyId) =>
+        request.PartyId != Guid.Empty && request.PartyId == partyId;
+
+    internal static bool IsCurrent(PartyRequest request, PartyManagement state) =>
+        state.CanLead && MatchesParty(request, state.PartyId)
+        && (request.Action == "disband" || state.Members.Any(m => !m.IsYou && m.Token == request.Target));
 
     private string Run(CommandContext context, string action, Player? target = null, string name = "")
     {
@@ -344,7 +355,7 @@ public sealed class KilnPartyMod : Mod
 
     private void PollInviteNotices(GameScreen screen, long now)
     {
-        if (!Ui.Available || !Network.ServerHasKiln || !PartyInviteToasts.AllowsToasts(screen, Client.State))
+        if (!Ui.Available || !Network.ServerHasKiln || !PartyUiVisibility.AllowsUi(screen, Client.State))
         {
             _inviteToasts.Suspend();
             return;
@@ -359,7 +370,7 @@ public sealed class KilnPartyMod : Mod
     {
         if (!context.Sender.IsServer || !Ui.Available)
             return;
-        if (!Network.ServerHasKiln || !PartyInviteToasts.AllowsToasts(Ui.Screens.Current, Client.State))
+        if (!Network.ServerHasKiln || !PartyUiVisibility.AllowsUi(Ui.Screens.Current, Client.State))
         {
             _inviteToasts.Suspend();
             return;
@@ -738,6 +749,11 @@ public sealed class KilnPartyMod : Mod
             ui.TextWrapped(result);
         if (_confirmation is { } pending)
         {
+            if (!IsCurrent(pending, state))
+            {
+                _confirmation = null;
+                return;
+            }
             ui.TextWrapped(pending.Action == "disband" ? "Disband this party?" : "Remove this member?");
             bool confirmButtonsFit = ButtonsFit(ui, "Confirm", "Cancel");
             if (SettingsButton(ui, "Confirm"))
@@ -765,7 +781,7 @@ public sealed class KilnPartyMod : Mod
         else if (state.CanLead)
         {
             if (SettingsButton(ui, "Disband Party"))
-                _confirmation = new PartyRequest("disband");
+                _confirmation = new PartyRequest("disband", PartyId: state.PartyId);
         }
         else if (SettingsButton(ui, "Leave Party"))
         {
@@ -783,7 +799,7 @@ public sealed class KilnPartyMod : Mod
             {
                 bool actionsFit = ButtonsFit(ui, "Remove", "Transfer leadership");
                 if (SettingsButton(ui, $"Remove##{member.Token}"))
-                    _confirmation = new PartyRequest("remove", member.Token);
+                    _confirmation = new PartyRequest("remove", member.Token, PartyId: state.PartyId);
                 if (actionsFit)
                     ui.SameLine(spacing: MathF.Ceiling(8 * ui.Scale));
                 if (SettingsButton(ui, $"Transfer leadership##{member.Token}"))
@@ -1308,7 +1324,7 @@ public sealed class KilnPartyMod : Mod
 
     private void OnScreenChanged(GameScreen previous, GameScreen current)
     {
-        if (!PartyInviteToasts.AllowsToasts(current, Client.State))
+        if (!PartyUiVisibility.AllowsUi(current, Client.State))
             _inviteToasts.Suspend();
         if (!PartyUiVisibility.AllowsUi(current, Client.State))
             SuspendPartyUi();

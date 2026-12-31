@@ -1,5 +1,11 @@
 # KilnParty testing
 
+## 0.2.25 (pending manual in-game testing)
+
+- [ ] Change parties, transfer leadership and remove a target while F9 confirmation is open. Verify stale requests fail and fresh commands still work.
+- [ ] Block the avatar directory, refresh, restore access and retry. Verify the previous list survives.
+- [ ] Check idle to active transitions, delayed quest XP, busy retries, world rollback and reload. Compare HUD and invitation visibility across menus.
+
 ## 0.2.24 (pending manual in-game testing)
 
 - [ ] Press Ctrl+F9 in gameplay before opening Greeneye's Autoloot (Shift+L), then close the external menu and press Ctrl+F9 again. Confirm the HUD restores its exact saved position and size.

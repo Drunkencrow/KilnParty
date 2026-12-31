@@ -13,12 +13,6 @@ internal sealed class PartyInviteToasts
     private long _requestedAt;
     private long _nextPoll;
 
-    internal static bool AllowsToasts(GameScreen screen, ClientState state) =>
-        state is ClientState.Hosting or ClientState.Remote
-        && screen.State == GameUiState.Play
-        && screen.Hud != HudScreen.NoUi
-        && screen.Kind is not (ScreenKind.Loading or ScreenKind.MainMenu or ScreenKind.Title);
-
     internal Guid? BeginPoll(uint session, long now)
     {
         lock (_gate)
