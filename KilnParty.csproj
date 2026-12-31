@@ -6,6 +6,7 @@
        mod-icon.png is the mod's icon in Kiln's menus and the launcher (a placeholder: replace it with a 256 x 256 PNG of
        your own, docs/kiln/modding/mod-icons.md). -->
   <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);.kilnparty-tools/**;Outputs/**;bin/**;obj/**</DefaultItemExcludes>
     <KilnModId>kiln-party</KilnModId>
     <KilnModName>KilnParty</KilnModName>
     <Version>0.2.24</Version>
@@ -14,7 +15,7 @@
     <KilnClients>mod</KilnClients>
     <KilnUpdatesRepository>Drunkencrow/KilnParty</KilnUpdatesRepository>
     <KilnUpdatesChannel>prerelease</KilnUpdatesChannel>
-    <KilnPackExclude>CustomAvatars/**;**/CustomAvatars/**;assets/cooked/**;assets/avatars/**;assets/gui/**</KilnPackExclude>
+    <KilnPackExclude>.kilnparty-tools/**;**/.kilnparty-tools/**;Outputs/**;CustomAvatars/**;**/CustomAvatars/**;assets/cooked/**;assets/avatars/**;assets/gui/**</KilnPackExclude>
     <!-- <PackageLicenseExpression>MIT</PackageLicenseExpression>   the licence others may use it under (kiln.mod.json "license") -->
     <!-- Kiln service assemblies this mod uses (they ship with Kiln, never with the mod). -->
     <KilnServices>Players;Chat;Network;Ui;Client;Quests</KilnServices>
@@ -23,7 +24,7 @@
     <!-- <KilnFeatures>tasks.pool</KilnFeatures> -->
     <KilnServices>$(KilnServices);Testing</KilnServices>
     <KilnTestsAutoRun>true</KilnTestsAutoRun>
-    <KilnServer>$(MSBuildProjectDirectory)\..\.kilnparty-tools\server</KilnServer>
+    <KilnServer>$(MSBuildProjectDirectory)\.kilnparty-tools\server</KilnServer>
   </PropertyGroup>
   <ItemGroup>
     <PartyGui Include="KilnParty_GUI_Asset_Pack/Assets/GUI/panel_large.png;KilnParty_GUI_Asset_Pack/Assets/GUI/button_small.png;KilnParty_GUI_Asset_Pack/Assets/GUI/divider.png;KilnParty_GUI_Asset_Pack/Assets/GUI/divider_ornate.png;KilnParty_GUI_Asset_Pack/Assets/GUI/button_normal.png;KilnParty_GUI_Asset_Pack/Assets/GUI/button_selected.png;KilnParty_GUI_Asset_Pack/Assets/GUI/folder_collapsed.png;KilnParty_GUI_Asset_Pack/Assets/GUI/folder_expanded.png;KilnParty_GUI_Asset_Pack/Assets/GUI/slot_normal.png;KilnParty_GUI_Asset_Pack/Assets/GUI/slot_selected.png" />

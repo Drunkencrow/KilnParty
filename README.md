@@ -56,7 +56,7 @@ The roster retains offline members and the leader in memory. Restart persistence
 
 ## Development
 
-The local tools use .NET SDK 10.0.404 and the matching Kiln MDK. The installed dedicated server is Steam build 27094742. Client build 27093864 is the test target. Use the workspace-local tools in .kilnparty-tools and the commands in the [Kiln setup guide](https://frostdev.io/kiln/wiki/first-mod). See [TESTING.md](TESTING.md) for verification status.
+Run `powershell -NoProfile -File .\Build.ps1` from this directory with .NET SDK 10. The previous environment recorded SDK 10.0.404, dedicated server Steam build 27094742 and client target 27093864. Verify these separately before live tests. The offline checks use the project-local tools in .kilnparty-tools and the commands in the [Kiln setup guide](https://frostdev.io/kiln/wiki/first-mod). See [TESTING.md](TESTING.md) for verification status.
 
 ## Development baseline
 
